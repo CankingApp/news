@@ -39,6 +39,9 @@ REQUIRED_ROOT_FILES = [
     "DISCLAIMER.md",
     ".gitignore",
     "config/opc_watchlist.json",
+    "scripts/opc_radar/__init__.py",
+    "scripts/opc_radar_demo.py",
+    "scripts/x_community_notes_radar.py",
     "docs/.nojekyll",
     "docs/robots.txt",
     "docs/index.html",
@@ -72,9 +75,29 @@ SECRET_PATTERNS = [
     ("Internal secret helper name", re.compile(r"news_github_pat")),
 ]
 
-FORBIDDEN_EXTERNAL_URL_RE = re.compile(r'https?://(?:www\.)?syndication\.twitter\.com', re.I)
+FORBIDDEN_EXTERNAL_URL_RE = re.compile(r"https?://(?:www\.)?syndication\.twitter\.com", re.I)
 SCRIPT_TAG_RE = re.compile(r"<script\b", re.I)
-EXTERNAL_STYLE_OR_IMG_RE = re.compile(r'\b(?:src|href)\s*=\s*"(https?://[^"]+)"', re.I)
+
+
+def run_self_test(script_rel: str, expected_marker: str, errors: list[str]) -> None:
+    target = REPO_ROOT / script_rel
+    if not target.exists():
+        return
+    res = subprocess.run(
+        [sys.executable, str(target), "--self-test"],
+        capture_output=True,
+        text=True,
+        cwd=str(REPO_ROOT),
+    )
+    if res.returncode != 0 or expected_marker not in res.stdout:
+        errors.append(
+            f"{script_rel} --self-test failed (rc={res.returncode}): "
+            f"{(res.stdout + res.stderr).strip()[:200]}"
+        )
+
+
+def list_script_files() -> list[Path]:
+    return sorted(p for p in SCRIPTS_DIR.rglob("*.py") if "__pycache__" not in p.parts)
 
 
 def run_checks() -> list[str]:
@@ -85,8 +108,8 @@ def run_checks() -> list[str]:
         if not (REPO_ROOT / rel).exists():
             errors.append(f"Missing required file: {rel}")
 
-    # 2. Compile all Python scripts (skip writing bytecode via stdout check using cfile in /tmp)
-    py_files = sorted(SCRIPTS_DIR.glob("*.py"))
+    # 2. Recursively compile all Python scripts under scripts/
+    py_files = list_script_files()
     if not py_files:
         errors.append("No Python files found under scripts/")
     for pf in py_files:
@@ -95,20 +118,9 @@ def run_checks() -> list[str]:
         except py_compile.PyCompileError as exc:
             errors.append(f"Syntax error in {pf.relative_to(REPO_ROOT)}: {exc}")
 
-    # 3. Run X Community Notes synthetic self-test
-    xcn = SCRIPTS_DIR / "x_community_notes_radar.py"
-    if xcn.exists():
-        res = subprocess.run(
-            [sys.executable, str(xcn), "--self-test"],
-            capture_output=True,
-            text=True,
-            cwd=str(REPO_ROOT),
-        )
-        if res.returncode != 0 or "SELF-TEST PASSED" not in res.stdout:
-            errors.append(
-                f"x_community_notes_radar.py --self-test failed (rc={res.returncode}): "
-                f"{(res.stdout + res.stderr).strip()[:200]}"
-            )
+    # 3. Run offline unit self-tests for both pipelines
+    run_self_test("scripts/opc_radar_demo.py", "OPC-RADAR SELF-TEST PASSED", errors)
+    run_self_test("scripts/x_community_notes_radar.py", "SELF-TEST PASSED", errors)
 
     # 4. Validate config/opc_watchlist.json
     if CONFIG_WATCHLIST.exists():
@@ -177,7 +189,7 @@ def run_checks() -> list[str]:
             if not m.group(1).startswith("https://fonts.googleapis.com/"):
                 errors.append(f"{rel}: disallowed external stylesheet host: {m.group(1)}")
 
-    # 8. Check no disallowed raw files exist in tracked/unignored repo tree
+    # 8. Check no disallowed raw files or leaked secrets exist in repo tree
     for p in sorted(REPO_ROOT.rglob("*")):
         if ".git" in p.parts or "__pycache__" in p.parts or p.is_dir():
             continue
@@ -193,7 +205,7 @@ def run_checks() -> list[str]:
             if pat.search(content):
                 errors.append(f"{rel_str}: matched forbidden pattern ({label})")
 
-    # 9. Git repository checks (.gitignore coverage & clean remote URL)
+    # 9. Git repository checks (.gitignore coverage, clean remote URL, JSON allowlist)
     if (REPO_ROOT / ".git").exists():
         res = subprocess.run(
             ["git", "-C", str(REPO_ROOT), "check-ignore", *REQUIRED_GITIGNORE_PROBES],
@@ -233,8 +245,8 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
     html_count = len(list(DOCS_DIR.rglob("*.html")))
-    py_count = len(list(SCRIPTS_DIR.glob("*.py")))
-    print(f"VERIFY PASSED: {py_count} scripts compiled, self-test OK, {html_count} HTML files clean, git/secret hygiene OK.")
+    py_count = len(list_script_files())
+    print(f"VERIFY PASSED: {py_count} Python files compiled, both self-tests OK, {html_count} HTML files clean, git/secret hygiene OK.")
     return 0
 
 

@@ -68,17 +68,18 @@
 
 ## 3. 核心脚本与函数地图
 
-### `scripts/opc_radar_demo.py`（1,982 行，纯标准库）
+### `scripts/opc_radar/` + `scripts/opc_radar_demo.py`（纯标准库模块化结构）
 
-| 职责分组 | 关键符号 | 说明 |
+`scripts/opc_radar_demo.py` 为向后兼容的薄 CLI 入口（同时 re-export 全部公开符号并提供 `--self-test`），核心逻辑拆分在 `scripts/opc_radar/` 内：
+
+| 模块 | 关键符号 | 说明 |
 | :--- | :--- | :--- |
-| 网络与兼容 | `_ipv4_first_getaddrinfo`, `http_get` | 全局覆写 `socket.getaddrinfo` 优先 IPv4（修复 Substack 等站点的 IPv6 超时异常）；默认超时 `TIMEOUT`，支持重试（默认 `retries=1`） |
-| 配置加载 | `load_sources` | 查找顺序：`--watchlist` → `<out_dir>/opc_watchlist.json` → `<out_dir>/config/opc_watchlist.json` → `<repo>/config/opc_watchlist.json` → 内置 `SOURCE_CONFIG` |
-| 文本与去重 | `strip_tag`, `clean_text`, `canonicalize_url`, `title_tokens`, `is_same_event` | 去除追踪参数与媒体尾缀；提取 Latin 词元与 CJK 二元组（bigram） |
-| 通道抓取器 | `fetch_rss_any`, `fetch_github_issues`, `fetch_v2ex`, `fetch_hn`, `fetch_reddit_arctic`, `dispatch_source` | `fetch_rss_any` 自动用 `X_STATUS_RE` 从摘要中提取公开嵌入的 X/Twitter 状态 URL；`fetch_reddit_arctic` 走免 Key Arctic Shift 并支持 Google News RSS 降级 |
-| 打分与聚类 | `detect_region`, `score_for_opc`, `enrich_and_score` | 输出 `SignalItem` 列表、折叠重复数 `folded_count` 及 `dedup_clusters` |
-| 图表与渲染 | `build_svg_bar_chart`, `build_svg_matrix_chart`, `render_x_notes_section`, `render_html_report` | 生成 3 张内联 SVG（区域柱状图、行业柱状图、2×2 难度-变现矩阵）、7 类数据账本、延迟 X 争议条带、1 张对比表与深度拆解 |
-| 静态站发布 | `extract_edition_date`, `render_archive_index`, `publish_static_site`, `main` | 输出 `index.html`、`archive/YYYY-MM-DD.html`、`archive/index.html`、`archive/manifest.json`、`.nojekyll`、`robots.txt` |
+| `opc_radar/config.py` | `USER_AGENT`, `TRACKING_PARAMS`, `SignalItem`, `PAIN_AND_BIZ_RULES`, `REGION_RULES`, `SOURCE_CONFIG`, `load_sources` | 常量、数据模型、打分/区域规则与 watchlist 加载（`--watchlist` → `<out_dir>/opc_watchlist.json` → `<out_dir>/config/opc_watchlist.json` → `<repo>/config/opc_watchlist.json` → `SOURCE_CONFIG`） |
+| `opc_radar/scoring.py` | `strip_tag`, `clean_text`, `canonicalize_url`, `title_tokens`, `is_same_event`, `detect_region`, `score_for_opc`, `build_enrich_index`, `lookup_enrich`, `enrich_and_score` | 文本清洗、URL 规范化、**URL 优先（含标题与清洗后标题回退）**的导读索引查找、商业打分与两级跨媒体去重 |
+| `opc_radar/fetchers.py` | `install_ipv4_first`, `http_get`, `fetch_rss_any`, `fetch_github_issues`, `fetch_v2ex`, `fetch_hn`, `fetch_reddit_arctic`, `dispatch_source` | 单次安装 IPv4 优先 socket 兼容（修复 Substack IPv6 超时）；并发抓取与降级；`fetch_rss_any` 自动用 `X_STATUS_RE` 提取内嵌公开 X URL |
+| `opc_radar/render.py` | `build_svg_bar_chart`, `build_svg_matrix_chart`, `render_x_notes_section`, `render_merchant_brief`, `render_logic_chain_block`, `render_html_report` | 生成 3 张内联 SVG、7 类数据账本、延迟 X 争议条带（支持 `public_mode` 与 `lookup_enrich`）、可选商人观察/避坑速览、可选中外信息差与 `已证实`/`待验证` 逻辑链面板、1 张对比表与深度拆解 |
+| `opc_radar/publish.py` | `extract_edition_date`, `render_archive_index`, `publish_static_site` | 输出 `index.html`、`archive/YYYY-MM-DD.html`、`archive/index.html`、`archive/manifest.json`、`.nojekyll`、`robots.txt` |
+| `scripts/opc_radar_demo.py` | `run_self_test`, `main` | 保持既有 CLI 命令行与模块导入兼容，内置离线单元测试 |
 
 ### `scripts/x_community_notes_radar.py`（651 行，纯标准库）
 
@@ -92,7 +93,7 @@
 ## 4. 关键算法与过滤阈值
 
 ### 主线商业分 (`score_for_opc` + `enrich_and_score`)
-- 基础分 **`12`**，叠加命中的 `PAIN_AND_BIZ_RULES` 正则权重，封顶 **`100`**；`>= 25` 视为高潜商业信号。
+- 基础分 **`12`**，叠加命中的 `PAIN_AND_BIZ_RULES` 正则权重（含直白付费痛点、安全/故障、政策关税合规、竞品平替、开源部署断点、AI/自动化、**中/英/日/韩跨境外贸/清关/海运/供应链/OEM-ODM 信息差**），封顶 **`100`**；`>= 25` 视为高潜商业信号。
 - GitHub Issues 额外加权：在抓取排序阶段，命中 `(bug|feature|enhancement|docker|auth|perf|mac)` 标签 `+6`，互动加权 `min(20, comments * 2 + reactions)`；在 `enrich_and_score` 阶段，`raw_score >= 10` 时再 `+8`（封顶 100）。
 - GitHub Issues 噪音过滤：使用 Search API 查询 `is:issue is:open -label:documentation -label:docs`（带全局锁 `_GH_SEARCH_LOCK` 限速：无 Token `0.75s`/次，有 Token `0.25s`/次；失败降级至 `/repos/{repo}/issues`），跳过含 `pull_request` 字段、作者以 `[bot]` 结尾、标题长度 `< 12`，或标题匹配 `^(?:\[?docs\]?|doc)[:\(\s/-]|\btypo\b|broken link|readme` 的条目。
 
@@ -117,5 +118,5 @@
 | `OPC_TZ_LABEL` | `MST` | 两者 | 报告与 JSON 中展示的本地时区标签 |
 | `GITHUB_TOKEN` | 空 | `opc_radar_demo.py` | 可选；仅用于提升公开 GitHub Search API 限额与将请求间隔从 `0.75s` 缩至 `0.25s` |
 
-- **`opc_radar_demo.py` 参数**：`--from-cache`、`--watchlist PATH`、`--public-mode`、`--publish-dir DIR`（自动强制 `public_mode=True`）、`--edition-date YYYY-MM-DD`。
+- **`opc_radar_demo.py` 参数**：`--from-cache`、`--watchlist PATH`、`--public-mode`、`--publish-dir DIR`（自动强制 `public_mode=True`）、`--edition-date YYYY-MM-DD`、`--self-test`。
 - **`x_community_notes_radar.py` 参数**：`--date YYYY-MM-DD`、`--hours 72`、`--min-score 26`、`--top 20`、`--max-shards 10`、`--join-status`、`--oembed-top 0`、`--out-dir DIR`、`--cache-dir /tmp/x_cn_cache`、`--keep-zip`、`--local-zip ...`、`--local-tsv ...`、`--status-zip ...`、`--self-test`。

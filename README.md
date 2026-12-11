@@ -1,6 +1,6 @@
 # OPC 全球多语种热点与商业洞察日报
 
-面向一人公司（OPC）的全球多语种热点与需求信号观察站，覆盖中/英/日/韩技术与痛点社区、8 个活跃开源仓库 Issues、9 路专家原生 Atom/RSS（共 37 路启用信源），以及解耦运行的官方 X Community Notes（T+48h）延迟争议快照。
+以**自身商人视角**聚焦**全球（尤其是中国 ↔ 其他地区）双向信息差与外贸/跨境商业机会**的多语种信号观察站，坚持**逐环证实、不拍脑袋假设**的逻辑链（同时输出机会拆解与采购/消费避坑提醒）。覆盖中/英/日/韩社区与商业媒体、8 个活跃开源仓库 Issues、9 路专家原生 Atom/RSS（共 37 路启用信源），以及解耦运行的官方 X Community Notes（T+48h）延迟争议快照。
 
 - **最新一期**：[https://www.canking.win/news/](https://www.canking.win/news/)
 - **历史归档**：[https://www.canking.win/news/archive/](https://www.canking.win/news/archive/)
@@ -21,9 +21,10 @@
 ├── config/
 │   └── opc_watchlist.json          # 可维护追踪名单（GitHub 仓库与专家订阅）
 ├── scripts/
-│   ├── opc_radar_demo.py           # 主线采集与静态 HTML 发布脚本（支持 --publish-dir）
+│   ├── opc_radar/                  # 主线雷达模块化包（config / fetchers / scoring / render / publish）
+│   ├── opc_radar_demo.py           # 向后兼容的 CLI 入口与离线 --self-test
 │   ├── x_community_notes_radar.py  # 独立流式扫描 X Community Notes T+48h 官方快照
-│   └── verify_repo.py              # 发布前语法、自测、静态 HTML 与凭据卫生校验
+│   └── verify_repo.py              # 发布前递归编译、双自测、静态 HTML 与凭据卫生校验
 ├── docs/                           # GitHub Pages 发布根目录（仅纯静态产出）
 │   ├── .nojekyll
 │   ├── robots.txt

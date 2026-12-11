@@ -11,7 +11,7 @@
      python3 scripts/opc_radar_demo.py --watchlist config/opc_watchlist.json
    ```
 3. 审阅 `data/opc_signals_global.json` 中新增的非中文条目，按 `playbook/SCHEMAS.md` 与 `playbook/EDITORIAL_AND_VIBE.md` 更新 `data/opc_signal_enrich_global.json`（保留仍在使用的 `cn:<note_id>` 键）。
-4. 基于本期真实信号，更新 `data/opc_insights_global.json`（核对每条 `signals[].url` 确实存在于本期快照；检查 2×2 矩阵标签偏移避免重叠）。
+4. 基于本期真实信号，更新 `data/opc_insights_global.json`（从**中国 ↔ 海外双向信息差与外贸/跨境**视角筛选；填写 `gap_type`、`info_gap`、`trade_mechanism`、`evidence_chain` 逐环标明 `verified`/`unverified`、缺失数字一律写 `待查证` 并配核验动作；补齐 `merchant_verdict` 与顶层 `merchant_brief` 消费避坑；核对每条 `signals[].url` 存在于本期快照并检查 2×2 矩阵标签防重叠）。
 5. 发布公开安全静态站：
    ```bash
    OPC_OUT_DIR=data python3 scripts/opc_radar_demo.py \
@@ -69,7 +69,7 @@
 | Substack IPv6 异常 | 部分运行环境访问 Substack 等 RSS 时 IPv6 容易挂起或超时 | `opc_radar_demo.py` 启动时注入 `_ipv4_first_getaddrinfo` 优先 IPv4 |
 | GitHub Issues 混入 PR | `/repos/{owner}/{repo}/issues` 接口默认同时返回 Pull Request，且匿名限额敏感 | 主路径使用 Search API `is:issue is:open -label:documentation -label:docs`，加线程锁限速，并在结果中再次过滤 `"pull_request" in it`、bot 账号及 docs/typo 标题 |
 | Community Notes 重复计分与水军刷屏 | 早期英文 `phishing` 同时出现在西语正则导致双倍加分；Gift-card 类诈骗在大量不同推文上重复出现同一注释 | 分离西语正则、先做 HTML 反转义，并增加活动级（campaign-level）相似摘要折叠与 `similar_tweets_count` 计数 |
-| `enrich_map` 键匹配敏感 | 当前 `enrich_and_score()` 使用 `enrich_map.get(title, {})` 按**清洗后的原始标题精确匹配** | 编写 `opc_signal_enrich_global.json` 时必须逐字复制 `item.title`（后续优化见 P1 Backlog） |
+| `enrich_map` 键匹配（已于 v0.1.0 治理） | 早期仅按精确标题匹配，空格或标点变动易漏译 | 现由 `build_enrich_index()` / `lookup_enrich()` 优先按规范化 URL（支持 `https://` 与 `url:`）匹配，并兼容精确标题与 `clean_text()` 空白归一标题回退 |
 | 子路径 GitHub Pages 防收录 | 当前部署在 `www.canking.win/news/` 子路径，爬虫默认只抓根域名的 `/robots.txt` | 每页 `<head>` 强制输出 `<meta name="robots" content="noindex, nofollow" />`；同时保留 `docs/robots.txt` 以备将来迁往独立子域名 |
 | GitHub Pages 可见性与 HTTPS | GitHub 免费版仅 Public 仓支持 Pages；即便升级 Pro/Team 用 Private 仓，Pages 网页仍对全网公开。当前自定义域名 HTTPS 已可返回 200，但 `https_enforced` 默认关闭 | 默认采用 `--public-mode` 精简输出 + 零原始数据入库；如需强制 HTTPS 可在仓库 **Settings → Pages** 手动勾选；如需彻底私密访问，建议迁至 **Private GitHub 仓 + Cloudflare Pages + Cloudflare Access** |
 | 权利文件被误判为开源 | 使用 MIT/Apache/CC 模板会授予他人商用或不可撤销的再分发权 | 根目录 `LICENSE` 使用分层 **All Rights Reserved** 声明，GitHub 识别为 `Other / NOASSERTION`，并显式排除第三方内容 |
@@ -87,12 +87,13 @@
 
 后续用任何 AI Agent 继续优化该项目时，可直接按优先级认领：
 
+- **P0 · 外贸/跨境与海运关税专项信源扩展（待实测后入库）**：评估并实测补充权威海运/货运指数 RSS、跨境电商/亚马逊卖家社区、海关/贸易救济官方公告 RSS（如 USITC / EU Trade / 商务部贸易救济）及中国制造业供应链观察源，补强中国 ↔ 海外双向交叉命中率。
 - **P0 · `takedown_blocklist.json` 持久化过滤**：支持在 `config/` 维护待排除 URL/tweetId 哈希列表，采集与渲染阶段自动跳过，避免下架条目在后续缓存重渲染中复活。
 - **P0 · GitHub Actions 纯校验 CI（只跑 lint，不跑采集）**：新增轻量 workflow，在 push/PR 时自动运行 `python3 scripts/verify_repo.py`，防止人工或 Agent 误提交原始 JSON、脚本标签或硬编码路径。
-- **P1 · `enrich_map` 支持规范化 URL 作为主键**：优先匹配 `canonicalize_url(item.url)`，未命中再回退到精确 `title`，降低因标点/空格微小变化导致的漏翻译。
+- ~~**P1 · `enrich_map` 支持规范化 URL 作为主键**~~（已于 `v0.1.0` 完成，见 `scripts/opc_radar/scoring.py`）。
 - **P1 · 跨期增量标记（`NEW` / `CARRIED`）**：在本地 `data/seen_urls.json` 记录历史已报道 URL 哈希与首次出现日期，帮助读者一眼识别今日新冒头的痛点与连续多日升温的趋势。
 - **P1 · `opc_insights_global.json` 结构校验**：在 `scripts/verify_repo.py` 增加可选 `--check-data data` 参数，校验必填字段齐全、无空 `title_zh`、且每条 `signals[].url` 都能在 `data/opc_signals_global.json` 或 `data/x_community_notes_digest.json` 中命中。
 - **P1 · 2×2 矩阵自动避让布局**：为 `build_svg_matrix_chart()` 增加基于边界盒碰撞检测的标签位置微调，减少每次手动调 `label_dx`/`label_dy` 的成本。
-- **P2 · 模块化拆分 `opc_radar_demo.py`**：当前单文件约 1,982 行（且顶部 docstring 仍残留早期 `v0.4 → 27 源` 历史描述，实际为 `v0.6 / 37 源`）；后续可拆分为 `fetchers.py`、`scoring.py`、`render.py`、`publish.py`，保持纯标准库与 CLI 接口向后兼容。
+- ~~**P2 · 模块化拆分 `opc_radar_demo.py`**~~（已于 `v0.1.0` 拆分为 `scripts/opc_radar/{config,scoring,fetchers,render,publish}.py`，同步 docstring 并保留向后兼容入口与 `--self-test`）。
 - **P2 · HTTP 条件请求缓存**：为 RSS/Atom 抓取增加本地 `ETag` / `Last-Modified` 缓存，减少重复带宽消耗与被上游限流的概率。
 - **P2 · 私密化迁移预案**：若未来希望报告完全不对公网可见（例如纳入付费研报或私有竞品追踪），可将仓库转为 Private，并接入 **Cloudflare Pages + Cloudflare Access**（Zero Trust 免费额度支持小团队身份鉴权）。

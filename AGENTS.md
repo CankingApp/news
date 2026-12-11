@@ -4,7 +4,7 @@
 
 ## 1. Project Identity
 
-- **Goal**: Produce a static, zero-JavaScript, Chinese-language **Global Multilingual Hotspot & OPC (One-Person Company / 一人公司) Commercial Insight Brief** from 37 active public sources plus a decoupled, delayed **X Community Notes** public snapshot pipeline.
+- **Goal**: Produce a static, zero-JavaScript, Chinese-language **Global Multilingual Hotspot, China ↔ Global Information-Gap & Cross-Border Trade / OPC Decision Brief** from 37 active public sources plus a decoupled, delayed **X Community Notes** public snapshot pipeline — written from a **self-funded merchant's perspective** (both business opportunities and don't-buy / procurement warnings).
 - **Public Site (GitHub Pages `main:/docs`)**: `http://www.canking.win/news/` (HTTPS also responds; archive at `/news/archive/`).
 - **Canonical Timezone**: `America/Phoenix` · **MST (`UTC-7`, no DST)**. Configure via `OPC_TZ_OFFSET=-7` and `OPC_TZ_LABEL=MST`.
 - **Target Cadence**: Main radar runs daily (around 02:00 MST); X Community Notes delayed snapshot refreshes every 3 days.
@@ -30,9 +30,10 @@
 ├── config/
 │   └── opc_watchlist.json          # Editable GitHub repos & expert Atom/RSS feeds
 ├── scripts/
-│   ├── opc_radar_demo.py           # Pipeline A: 37-source fetch, score, dedup, render, publish
+│   ├── opc_radar/                  # Pure-stdlib Pipeline A package (config/fetchers/scoring/render/publish)
+│   ├── opc_radar_demo.py           # Backward-compatible Pipeline A CLI wrapper + --self-test
 │   ├── x_community_notes_radar.py  # Pipeline B: streaming X Community Notes T+48h scanner
-│   └── verify_repo.py              # Pre-push quality, static-HTML & secret-hygiene gate
+│   └── verify_repo.py              # Pre-push compile, dual self-test, HTML & secret-hygiene gate
 ├── docs/                           # PUBLIC GitHub Pages root (static output ONLY)
 │   ├── .nojekyll
 │   ├── robots.txt                  # Disallow: / (for root-domain use; pages also carry noindex)
@@ -76,7 +77,7 @@ python3 scripts/verify_repo.py
 3. **Static Zero-JS Pages**: Keep all files under `docs/` pure HTML + CSS + inline SVG (**0 `<script>` tags**). The only permitted external stylesheet host is Google Fonts.
 4. **Anti-Indexing & Legal Footer Required**: Every HTML page under `docs/` must include `<meta name="robots" content="noindex, nofollow" />`, `<meta name="referrer" content="no-referrer" />`, and the `#legal-notice` footer with `All Rights Reserved`, contact `canking666@gmail.com`, and links to `LICENSE` and `DISCLAIMER.md`.
 5. **Compliant X Ingestion Only**: Read **only** official public Community Notes cumulative TSV archives (`ton.twimg.com/birdwatch-public-data/...`) and the official unauthenticated oEmbed API (`publish.twitter.com/oembed`, querying `https://twitter.com/i/status/<id>` — **not** `x.com/i/web/status/<id>`, which returns HTTP 404). Never scrape private X timelines, `syndication.twitter.com`, or Nitter mirrors.
-6. **Evidence Grounding**: Never invent signal URLs, GitHub issue numbers, tweet IDs, source counts, or dates. Label OPC startup costs, monthly ops, and payback estimates explicitly as heuristic independent-developer estimates.
+6. **Zero Unverified Assumptions & Evidence Chain**: Never invent signal URLs, GitHub issue numbers, tweet IDs, source counts, dates, prices, conversion rates, MOQs, freight rates, or tariff rates. Mark every info-gap as `bidirectional` (both China and overseas signals present) or `one_sided_pending` (missing opposite side — never fabricate it). Tag each link in `evidence_chain` as `verified` or `unverified` (with a concrete check action), write `待查证` whenever real figures are absent, and include a candid merchant verdict (including what *not* to buy/invest in).
 7. **Secret Hygiene**: Never commit, print, log, or embed PATs, API keys, or tokens in files, commit messages, scheduled prompts, or `.git/config` remote URLs. Keep `origin` strictly as `https://github.com/CankingApp/news.git` (or SSH `git@github.com:CankingApp/news.git`). Never hardcode machine-specific absolute paths in tracked files.
 8. **License Integrity**: Do **not** replace `LICENSE` with an OSI open-source or Creative Commons template unless the repository owner explicitly instructs a licensing change. Always preserve third-party content exclusion language.
 
