@@ -1,0 +1,227 @@
+{
+  "version": "0.6",
+  "note": "修改 enabled (true/false) 或增删条目即可调整追踪名单，无需改 Python 代码。未配置 GITHUB_TOKEN 时，GitHub Search API 匿名限额为 10 次/分钟，建议同时启用的 github_issues 不超过 8 个；配置 GITHUB_TOKEN 后可放开全部备用仓库。",
+  "github_issues": [
+    {
+      "name": "GitHub · n8n",
+      "repo": "n8n-io/n8n",
+      "vertical": "工作流自动化 / AI Agency",
+      "default_region": "欧洲 / 全球开源",
+      "default_bucket": "欧洲 / 英国",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "AI 自动化代理商与中小企业高频生产工具，节点故障/崩溃直接对应付费插件、监控与托管机会"
+    },
+    {
+      "name": "GitHub · dify",
+      "repo": "langgenius/dify",
+      "vertical": "AI 应用编排 / 亚太生态",
+      "default_region": "亚太 / 全球开源",
+      "default_bucket": "中国 / 华语区",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "海内外自托管 AI 应用主力框架，集中暴露企业权限、遥测脱敏与 Agent 后台控费痛点"
+    },
+    {
+      "name": "GitHub · ollama",
+      "repo": "ollama/ollama",
+      "vertical": "本地大模型运行时",
+      "default_region": "全球 / 开源生态",
+      "default_bucket": "其他地区 / 跨国",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "macOS/Windows 本地模型安装、磁盘挂载与显存管理摩擦，适合做轻量化桌面封装产品"
+    },
+    {
+      "name": "GitHub · claude-code",
+      "repo": "anthropics/claude-code",
+      "vertical": "AI 编程 Agent",
+      "default_region": "美国 / 全球开发者",
+      "default_bucket": "美国 / 北美",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "极高付费意愿的开发者群体，暴露 MCP 集成、上下文管理、权限审批与团队协作缺口"
+    },
+    {
+      "name": "GitHub · open-webui",
+      "repo": "open-webui/open-webui",
+      "vertical": "团队私有 AI 前端",
+      "default_region": "全球 / 开源生态",
+      "default_bucket": "其他地区 / 跨国",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "中小团队自建内部 ChatGPT 入口的常用项目，SSO/计费配额/RAG 痛点天然适合微 SaaS"
+    },
+    {
+      "name": "GitHub · twenty",
+      "repo": "twentyhq/twenty",
+      "vertical": "非 AI · 开源 CRM（SMB）",
+      "default_region": "欧洲 / 全球 SMB",
+      "default_bucket": "欧洲 / 英国",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "跳出 AI 信息茧房，直接观察中小企业客户跟进、邮件同步与报表自动化真实需求"
+    },
+    {
+      "name": "GitHub · documenso",
+      "repo": "documenso/documenso",
+      "vertical": "非 AI · 开源电子签名",
+      "default_region": "欧洲 / 全球 B2B",
+      "default_bucket": "欧洲 / 英国",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "DocuSign 开源平替，覆盖合同签署、合规审计与审批自动化等高客单价 B2B 痛点"
+    },
+    {
+      "name": "GitHub · invoiceninja",
+      "repo": "invoiceninja/invoiceninja",
+      "vertical": "非 AI · 开源发票与税务合规",
+      "default_region": "欧美 / 全球 SMB 财务",
+      "default_bucket": "欧洲 / 英国",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "直击中小企业开票、SEPA/Stripe 收款及欧盟电子发票（XRechnung/ZUGFeRD、Reverse Charge 税务）强付费合规痛点（注：Polar 已关闭公开 Issues，故替换）"
+    },
+    {
+      "name": "GitHub · cal.com",
+      "repo": "calcom/cal.diy",
+      "vertical": "非 AI · 预约排期 SaaS（备用）",
+      "default_region": "全球 / SMB",
+      "default_bucket": "其他地区 / 跨国",
+      "limit": 3,
+      "enabled": false,
+      "why_track": "配置 GITHUB_TOKEN 后可启用，覆盖咨询/医疗/销售预约排期与时区提醒痛点"
+    },
+    {
+      "name": "GitHub · crawl4ai",
+      "repo": "unclecode/crawl4ai",
+      "vertical": "AI 网页抓取与解析（备用）",
+      "default_region": "全球 / 开源生态",
+      "default_bucket": "其他地区 / 跨国",
+      "limit": 3,
+      "enabled": false,
+      "why_track": "配置 GITHUB_TOKEN 后可启用，捕捉反爬、动态渲染与结构化数据清洗痛点"
+    },
+    {
+      "name": "GitHub · mcp-servers",
+      "repo": "modelcontextprotocol/servers",
+      "vertical": "MCP 协议生态（备用）",
+      "default_region": "全球 / 开发者生态",
+      "default_bucket": "其他地区 / 跨国",
+      "limit": 3,
+      "enabled": false,
+      "why_track": "配置 GITHUB_TOKEN 后可启用，发现高频缺失的第三方 SaaS MCP 托管连接器"
+    },
+    {
+      "name": "GitHub · supabase",
+      "repo": "supabase/supabase",
+      "vertical": "BaaS / 后端基础设施（备用）",
+      "default_region": "全球 / 开源生态",
+      "default_bucket": "其他地区 / 跨国",
+      "limit": 3,
+      "enabled": false,
+      "why_track": "配置 GITHUB_TOKEN 后可启用；文档类 Issue 占比较高，已改默认关闭以提升商业信噪比"
+    }
+  ],
+  "expert_feeds": [
+    {
+      "name": "Simon Willison",
+      "url": "https://simonwillison.net/atom/everything/",
+      "lens": "AI 工程与 X 引用",
+      "default_region": "英国 / 全球开发圈",
+      "default_bucket": "欧洲 / 英国",
+      "lang": "en",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "一线 AI 工具实测、Python/SQLite 实战、未修复漏洞预警及人工精选 X 原帖"
+    },
+    {
+      "name": "Latent Space",
+      "url": "https://www.latent.space/feed",
+      "lens": "AI 工程与 X 引用",
+      "default_region": "美国 / AI 与 X 精选",
+      "default_bucket": "美国 / 北美",
+      "lang": "en",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "内含高频 [AINews]，汇总 X 平台一线 AI 开发者讨论并附带可回查的 X 状态链接"
+    },
+    {
+      "name": "Techmeme",
+      "url": "https://www.techmeme.com/feed.xml",
+      "lens": "全球科技突发聚合",
+      "default_region": "美国 / 全球科技",
+      "default_bucket": "美国 / 北美",
+      "lang": "en",
+      "limit": 3,
+      "enabled": true,
+      "why_track": "硅谷与全球科技商业最重要的一手突发聚类，适合追踪融资、并购、监管与停服"
+    },
+    {
+      "name": "Interconnects",
+      "url": "https://www.interconnects.ai/feed",
+      "lens": "模型与算力格局",
+      "default_region": "美国 / AI 研究圈",
+      "default_bucket": "美国 / 北美",
+      "lang": "en",
+      "limit": 2,
+      "enabled": true,
+      "why_track": "Nathan Lambert 深度追踪开源模型、后训练趋势与推理成本拐点"
+    },
+    {
+      "name": "Pragmatic Engineer",
+      "url": "https://newsletter.pragmaticengineer.com/feed",
+      "lens": "研发采购与团队痛点",
+      "default_region": "欧洲 / 全球工程圈",
+      "default_bucket": "欧洲 / 英国",
+      "lang": "en",
+      "limit": 2,
+      "enabled": true,
+      "why_track": "Gergely Orosz 从欧洲与一线大厂/独角兽视角拆解研发工具采购、外包与效能痛点"
+    },
+    {
+      "name": "Lenny's Newsletter",
+      "url": "https://www.lennysnewsletter.com/feed",
+      "lens": "SaaS 定价与增长",
+      "default_region": "美国 / 全球 SaaS 圈",
+      "default_bucket": "美国 / 北美",
+      "lang": "en",
+      "limit": 2,
+      "enabled": true,
+      "why_track": "聚焦 B2B/SaaS 定价模型、PMF 验证、留存指标与低成本冷启动案例"
+    },
+    {
+      "name": "Stratechery",
+      "url": "https://stratechery.com/feed/",
+      "lens": "商业模式与平台战略",
+      "default_region": "全球 / 商业战略",
+      "default_bucket": "其他地区 / 跨国",
+      "lang": "en",
+      "limit": 2,
+      "enabled": true,
+      "why_track": "Ben Thompson 商业模式分析，帮助识别平台吞并风险（避开容易被大厂免费吃掉的点子）"
+    },
+    {
+      "name": "Krebs on Security",
+      "url": "https://krebsonsecurity.com/feed/",
+      "lens": "安全、诈骗与支付风险",
+      "default_region": "美国 / 全球安全圈",
+      "default_bucket": "美国 / 北美",
+      "lang": "en",
+      "limit": 2,
+      "enabled": true,
+      "why_track": "支付盗刷、钓鱼团伙、账号劫持与数据泄露深度调查，与 X Community Notes 高度互补"
+    },
+    {
+      "name": "阮一峰周刊",
+      "url": "https://www.ruanyifeng.com/blog/atom.xml",
+      "lens": "中文开源与独立项目",
+      "default_region": "中国 / 华语开发圈",
+      "default_bucket": "中国 / 华语区",
+      "lang": "zh",
+      "limit": 2,
+      "enabled": true,
+      "why_track": "中文开发者圈高信噪比周刊，稳定覆盖实用开源小工具、独立商业案例与行业变化"
+    }
+  ]
+}

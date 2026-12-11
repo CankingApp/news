@@ -221,3 +221,42 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# === OPC News Radar: hygiene, raw third-party snapshots & secrets ===
+# Credentials, tokens & local auth helpers
+.secrets/
+*.token
+*.pat
+*.pem
+*.key
+.env.*
+.netrc
+.git-credentials
+
+# Local raw / intermediate snapshots & third-party bulk payloads (do not publish)
+data/
+raw/
+cache/
+tmp/
+/opc_signals*.json
+/opc_source_status.json
+/opc_signal_enrich*.json
+/opc_insights*.json
+/opc_daily_report.html
+/x_community_notes_digest.*
+*.tsv
+*.csv
+*.parquet
+*.zip
+*.tar.gz
+*.sqlite
+*.db
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+._*
+*.swp
+*.swo
+.vscode/
+.idea/
