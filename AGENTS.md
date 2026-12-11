@@ -1,0 +1,102 @@
+# AGENTS.md — AI Agent Engineering Contract
+
+> **Single Source of Truth (SSoT)** for any AI coding agent or automation (Claude Code, Codex, Gemini CLI, Cursor, Windsurf, Copilot, etc.) working on `CankingApp/news`.
+
+## 1. Project Identity
+
+- **Goal**: Produce a static, zero-JavaScript, Chinese-language **Global Multilingual Hotspot & OPC (One-Person Company / 一人公司) Commercial Insight Brief** from 37 active public sources plus a decoupled, delayed **X Community Notes** public snapshot pipeline.
+- **Public Site (GitHub Pages `main:/docs`)**: `http://www.canking.win/news/` (HTTPS also responds; archive at `/news/archive/`).
+- **Canonical Timezone**: `America/Phoenix` · **MST (`UTC-7`, no DST)**. Configure via `OPC_TZ_OFFSET=-7` and `OPC_TZ_LABEL=MST`.
+- **Target Cadence**: Main radar runs daily (around 02:00 MST); X Community Notes delayed snapshot refreshes every 3 days.
+- **Runtime**: Pure **Python 3 standard library** (no third-party `pip` dependencies required).
+- **Rights Model**: **All Rights Reserved** (non-open-source; GitHub detects `LICENSE` as `Other / NOASSERTION`). See `LICENSE` and `DISCLAIMER.md`.
+
+## 2. Repository Map
+
+```text
+.
+├── AGENTS.md                       # You are here (master agent contract)
+├── CLAUDE.md                       # Thin pointer -> AGENTS.md
+├── GEMINI.md                       # Thin pointer -> AGENTS.md
+├── .github/
+│   ├── copilot-instructions.md     # Thin pointer -> AGENTS.md
+│   └── ISSUE_TEMPLATE/
+│       └── takedown-request.md     # Public Notice & Takedown template
+├── playbook/                       # Deep internal specs (DO NOT move into docs/)
+│   ├── ARCHITECTURE.md             # Pipelines, 37 sources, functions, scoring, dedup
+│   ├── SCHEMAS.md                  # Exact contracts for config, local data/, manifest.json
+│   ├── EDITORIAL_AND_VIBE.md       # OPC judgment, translation rules, design system
+│   └── RUNBOOKS_AND_PITFALLS.md    # Step-by-step runbooks, ADR pitfalls, backlog
+├── config/
+│   └── opc_watchlist.json          # Editable GitHub repos & expert Atom/RSS feeds
+├── scripts/
+│   ├── opc_radar_demo.py           # Pipeline A: 37-source fetch, score, dedup, render, publish
+│   ├── x_community_notes_radar.py  # Pipeline B: streaming X Community Notes T+48h scanner
+│   └── verify_repo.py              # Pre-push quality, static-HTML & secret-hygiene gate
+├── docs/                           # PUBLIC GitHub Pages root (static output ONLY)
+│   ├── .nojekyll
+│   ├── robots.txt                  # Disallow: / (for root-domain use; pages also carry noindex)
+│   ├── index.html                  # Latest edition (always rendered in public_mode)
+│   └── archive/
+│       ├── index.html              # Reverse-chronological edition index
+│       ├── manifest.json           # Strict public-metadata-only allowlist
+│       └── YYYY-MM-DD.html         # Dated static archive snapshots
+├── LICENSE                         # Layered All Rights Reserved notice (non-OSS)
+├── DISCLAIMER.md                   # AS-IS disclaimer, third-party exclusion, takedown email
+└── README.md                       # Human-facing overview and commands
+```
+
+> **Local-only directory (gitignored)**: Put all raw/intermediate JSON, Markdown, TSV, and ZIP outputs inside `data/` using `OPC_OUT_DIR=data` (and temporary zip downloads in `/tmp/x_cn_cache`). **Never** commit `data/` or move `playbook/` into `docs/`.
+
+## 3. Canonical Commands
+
+```bash
+# 1. Pipeline A — Fetch all 37 active sources into gitignored data/
+OPC_OUT_DIR=data OPC_TZ_OFFSET=-7 OPC_TZ_LABEL=MST \
+  python3 scripts/opc_radar_demo.py --watchlist config/opc_watchlist.json
+
+# 2. Pipeline B — Offline X Community Notes T+48h scan (auto-deletes downloaded zips)
+OPC_TZ_OFFSET=-7 OPC_TZ_LABEL=MST \
+  python3 scripts/x_community_notes_radar.py \
+  --hours 72 --top 20 --join-status --oembed-top 10 --out-dir data
+
+# 3. Render & publish public-safe static site after updating data/opc_signal_enrich_global.json
+#    and data/opc_insights_global.json
+OPC_OUT_DIR=data python3 scripts/opc_radar_demo.py \
+  --from-cache --watchlist config/opc_watchlist.json --publish-dir docs
+
+# 4. Mandatory pre-push verification gate
+python3 scripts/verify_repo.py
+```
+
+## 4. Non-Negotiable Guardrails
+
+1. **Zero Raw Data in Git**: Never commit `opc_signals*.json`, `opc_source_status.json`, `opc_signal_enrich*.json`, `opc_insights*.json`, `x_community_notes_digest.*`, `*.tsv`, `*.csv`, `*.parquet`, `*.zip`, or `*.db`. Only rendered HTML and minimal edition counters (`docs/archive/manifest.json`) go into `docs/`.
+2. **Public-Safe Publishing Only**: Always publish `docs/` via `--publish-dir docs` (which forces `public_mode=True`). Never republish verbatim multi-sentence X Community Notes bodies when an original Chinese digest (`cn:<note_id>`) exists.
+3. **Static Zero-JS Pages**: Keep all files under `docs/` pure HTML + CSS + inline SVG (**0 `<script>` tags**). The only permitted external stylesheet host is Google Fonts.
+4. **Anti-Indexing & Legal Footer Required**: Every HTML page under `docs/` must include `<meta name="robots" content="noindex, nofollow" />`, `<meta name="referrer" content="no-referrer" />`, and the `#legal-notice` footer with `All Rights Reserved`, contact `canking666@gmail.com`, and links to `LICENSE` and `DISCLAIMER.md`.
+5. **Compliant X Ingestion Only**: Read **only** official public Community Notes cumulative TSV archives (`ton.twimg.com/birdwatch-public-data/...`) and the official unauthenticated oEmbed API (`publish.twitter.com/oembed`, querying `https://twitter.com/i/status/<id>` — **not** `x.com/i/web/status/<id>`, which returns HTTP 404). Never scrape private X timelines, `syndication.twitter.com`, or Nitter mirrors.
+6. **Evidence Grounding**: Never invent signal URLs, GitHub issue numbers, tweet IDs, source counts, or dates. Label OPC startup costs, monthly ops, and payback estimates explicitly as heuristic independent-developer estimates.
+7. **Secret Hygiene**: Never commit, print, log, or embed PATs, API keys, or tokens in files, commit messages, scheduled prompts, or `.git/config` remote URLs. Keep `origin` strictly as `https://github.com/CankingApp/news.git` (or SSH `git@github.com:CankingApp/news.git`). Never hardcode machine-specific absolute paths in tracked files.
+8. **License Integrity**: Do **not** replace `LICENSE` with an OSI open-source or Creative Commons template unless the repository owner explicitly instructs a licensing change. Always preserve third-party content exclusion language.
+
+## 5. Deep Spec Routing
+
+Read the targeted doc before making non-trivial edits:
+
+| Task | Read First |
+| :--- | :--- |
+| Understand pipelines, sources, scoring, dedup, or env vars | `playbook/ARCHITECTURE.md` |
+| Generate/edit `opc_signal_enrich_global.json`, `opc_insights_global.json`, or `opc_watchlist.json` | `playbook/SCHEMAS.md` |
+| Write Chinese digests, evaluate OPC ideas, apply Kill-Gate, or edit HTML/CSS/SVG styling | `playbook/EDITORIAL_AND_VIBE.md` |
+| Run daily/3-day publish cycle, add/remove feeds, process takedowns, avoid dead ends, or pick next upgrade | `playbook/RUNBOOKS_AND_PITFALLS.md` |
+
+## 6. Git Conventions & Done Criteria
+
+- **Author identity** (repo-local): `changxing.ai <canking666@gmail.com>`.
+- **Commit prefixes**: `data:` (edition/archive HTML update), `feat:` (new capability/source), `fix:` (bug or overlap fix), `docs:` (README/playbook/governance updates), `chore:` (hygiene/config).
+- **Before finishing any change**:
+  1. Run `python3 scripts/verify_repo.py` and confirm exit code `0`.
+  2. Run `git status --short` and verify no untracked raw data, debug dumps, or temporary scripts are staged.
+  3. Confirm `git remote -v` contains no embedded credentials before pushing to `main`.
+  4. If HTML layout or SVG chart logic changed, visually render and inspect the affected page for overflow and label overlap.

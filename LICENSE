@@ -13,12 +13,13 @@ under a public content license.
    bulk-scrape, distribute, or create derivative works from this material for
    commercial or public redistribution purposes.
 
-2. Source Code & Configuration (scripts/, config/)
-   All original scripts and configuration files are protected by copyright with
-   ALL RIGHTS RESERVED. Beyond the viewing and forking actions expressly
-   permitted by the GitHub Terms of Service for public repositories, no license
-   or right is granted to use, copy, modify, merge, publish, distribute,
-   sublicense, or sell copies of the software.
+2. Source Code, Configuration & Documentation (scripts/, config/, playbook/, AGENTS.md)
+   All original scripts, configuration files, playbooks, and agent instruction
+   documents are protected by copyright with ALL RIGHTS RESERVED. Beyond the
+   viewing and forking actions expressly permitted by the GitHub Terms of
+   Service for public repositories, no license or right is granted to use,
+   copy, modify, merge, publish, distribute, sublicense, or sell copies of
+   these materials.
 
 3. Third-Party Content Excluded
    This notice applies ONLY to the repository owner's original contributions.
