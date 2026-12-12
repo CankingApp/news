@@ -10,8 +10,8 @@
    OPC_OUT_DIR=data OPC_TZ_OFFSET=-7 OPC_TZ_LABEL=MST \
      python3 scripts/opc_radar_demo.py --watchlist config/opc_watchlist.json
    ```
-3. 审阅 `data/opc_signals_global.json` 中新增的非中文条目，按 `playbook/SCHEMAS.md` 与 `playbook/EDITORIAL_AND_VIBE.md` 更新 `data/opc_signal_enrich_global.json`（保留仍在使用的 `cn:<note_id>` 键）。
-4. 基于本期真实信号，更新 `data/opc_insights_global.json`（从**中国 ↔ 海外双向信息差与外贸/跨境**视角筛选；填写 `gap_type`、`info_gap`、`trade_mechanism`、`evidence_chain` 逐环标明 `verified`/`unverified`、缺失数字一律写 `待查证` 并配核验动作；补齐 `merchant_verdict` 与顶层 `merchant_brief` 消费避坑；核对每条 `signals[].url` 存在于本期快照并检查 2×2 矩阵标签防重叠）。
+3. 先读 `playbook/EDITORIAL_AND_VIBE.md` 第 0 节及 `playbook/SCHEMAS.md`，核对 `data/review_queue.json` 和上一期 HTML。按规范化 URL 补全 `data/opc_signal_enrich_global.json`，保留当前 X 前十条 cn 导读。抓取失败与无命中均计零，核对关键来源是否缺失，不以无结果推断没有市场。
+4. 对照原文逐个审查买方、供方、竞品与过期风险，按本期指纹重写 `data/opc_insights_global.json`。未再入选的到期 ID 也要写 reviews。只要 X 或主线有变化就重新审阅。运行 `python3 scripts/verify_repo.py --check-data data`，失败先纠正输入，禁止跳过或改指纹冒充复核。采集本身不会生成商业结论。旧任务如固定要求候选数、坐标或回本估分，应按本节与新版契约执行。
 5. 发布公开安全静态站：
    ```bash
    OPC_OUT_DIR=data python3 scripts/opc_radar_demo.py \
@@ -36,7 +36,7 @@
    ```
 2. 核对 `/tmp/x_cn_cache` 无大体积 `.zip` 残留（单次累计压缩包通常达 500–800 MB）。
 3. 审阅 `data/x_community_notes_digest.json` 的 Top 10，为每条写入 `cn:<note_id>` 原创中文导读至 `data/opc_signal_enrich_global.json`。
-4. 若本地已有当日 `data/opc_signals_global.json` 则执行 Runbook A 第 5–6 步重渲染并推送；否则先跑第 2 步再发布。
+4. 若本地已有当日主线，执行 `OPC_OUT_DIR=data python3 scripts/opc_radar_demo.py --from-cache --prepare`，再执行 A 第 3–6 步。否则先跑 A 第 2 步。两条任务不得同时写同一目录。
 
 ### Runbook C：增删或替换追踪信源
 1. 仅修改 `config/opc_watchlist.json`（切换 `enabled` 或增删条目），无需改动 Python 代码。
@@ -83,6 +83,10 @@
 - `Bootstrapped Founder`：最近更新停留在 2026-04，已停滞。
 - `NHK Business (cat5.xml)`：数据源冻结于 2026-08-08，已替换为 `Japan Times`。
 
+### TopHub 开发者页的取舍
+
+2026-12-12 检查 [开发者榜单](https://tophub.today/c/developer)，页面列出 12 个榜单，部分请求返回 503。GitHub 日榜、周榜及掘金多个榜单容易重复，热度只能提示替代品或竞争变化。接入 [HelloGitHub 月刊](https://hellogithub.com/rss) 和 [掘金原站 RSS](https://juejin.cn/rss)，掘金限定替代、开源与部署等标题。原站订阅和榜单排序不同，允许当期零命中。开源中国 RSS 实测 403，未启用。需要核对具体产品时回到仓库、许可、版本、部署费用和用户反馈。不得把榜单和对应原文算作两个独立证据。
+
 ## 3. 优先级演进清单（Backlog）
 
 后续用任何 AI Agent 继续优化该项目时，可直接按优先级认领：
@@ -91,9 +95,6 @@
 - **P0 · `takedown_blocklist.json` 持久化过滤**：支持在 `config/` 维护待排除 URL/tweetId 哈希列表，采集与渲染阶段自动跳过，避免下架条目在后续缓存重渲染中复活。
 - **P0 · GitHub Actions 纯校验 CI（只跑 lint，不跑采集）**：新增轻量 workflow，在 push/PR 时自动运行 `python3 scripts/verify_repo.py`，防止人工或 Agent 误提交原始 JSON、脚本标签或硬编码路径。
 - ~~**P1 · `enrich_map` 支持规范化 URL 作为主键**~~（已于 `v0.1.0` 完成，见 `scripts/opc_radar/scoring.py`）。
-- **P1 · 跨期增量标记（`NEW` / `CARRIED`）**：在本地 `data/seen_urls.json` 记录历史已报道 URL 哈希与首次出现日期，帮助读者一眼识别今日新冒头的痛点与连续多日升温的趋势。
-- **P1 · `opc_insights_global.json` 结构校验**：在 `scripts/verify_repo.py` 增加可选 `--check-data data` 参数，校验必填字段齐全、无空 `title_zh`、且每条 `signals[].url` 都能在 `data/opc_signals_global.json` 或 `data/x_community_notes_digest.json` 中命中。
-- **P1 · 2×2 矩阵自动避让布局**：为 `build_svg_matrix_chart()` 增加基于边界盒碰撞检测的标签位置微调，减少每次手动调 `label_dx`/`label_dy` 的成本。
 - ~~**P2 · 模块化拆分 `opc_radar_demo.py`**~~（已于 `v0.1.0` 拆分为 `scripts/opc_radar/{config,scoring,fetchers,render,publish}.py`，同步 docstring 并保留向后兼容入口与 `--self-test`）。
 - **P2 · HTTP 条件请求缓存**：为 RSS/Atom 抓取增加本地 `ETag` / `Last-Modified` 缓存，减少重复带宽消耗与被上游限流的概率。
 - **P2 · 私密化迁移预案**：若未来希望报告完全不对公网可见（例如纳入付费研报或私有竞品追踪），可将仓库转为 Private，并接入 **Cloudflare Pages + Cloudflare Access**（Zero Trust 免费额度支持小团队身份鉴权）。

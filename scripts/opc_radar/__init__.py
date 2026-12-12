@@ -1,10 +1,10 @@
-"""OPC Global Multilingual Hotspot & Demand Radar package (v0.6 · 37 active sources).
+"""OPC Global Multilingual Hotspot & Demand Radar package (v1.0).
 
 Pure Python 3 standard-library pipeline split into focused modules:
 - ``config``: constants, ``SignalItem``, heuristic rules, base 20 feeds, and watchlist loader.
 - ``scoring``: normalization, canonical URL lookup (with title fallback), scoring, and 2-stage dedup.
 - ``fetchers``: concurrent RSS/Atom, GitHub Issues, V2EX, HN, and Reddit (Arctic Shift) fetchers.
-- ``render``: static zero-JS editorial HTML report and 3 inline SVG charts.
+- ``render``: static zero-JS editorial HTML report and 2 inline SVG charts.
 - ``publish``: GitHub Pages bundle writer (``index.html``, ``archive/``, ``.nojekyll``, ``robots.txt``).
 """
 
@@ -34,7 +34,6 @@ from .fetchers import (
 from .publish import extract_edition_date, publish_static_site, render_archive_index
 from .render import (
     build_svg_bar_chart,
-    build_svg_matrix_chart,
     render_html_report,
     render_logic_chain_block,
     render_merchant_brief,
@@ -53,7 +52,7 @@ from .scoring import (
     title_tokens,
 )
 
-__version__ = "0.6.1"
+__version__ = "1.0.0"
 
 __all__ = [
     "EN_STOPWORDS",
@@ -69,7 +68,6 @@ __all__ = [
     "__version__",
     "build_enrich_index",
     "build_svg_bar_chart",
-    "build_svg_matrix_chart",
     "canonicalize_url",
     "clean_text",
     "detect_region",

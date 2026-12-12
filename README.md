@@ -1,11 +1,17 @@
 # OPC 全球多语种热点与商业洞察日报
 
-以**自身商人视角**聚焦**全球（尤其是中国 ↔ 其他地区）双向信息差与外贸/跨境商业机会**的多语种信号观察站，坚持**逐环证实、不拍脑袋假设**的逻辑链（同时输出机会拆解与采购/消费避坑提醒）。覆盖中/英/日/韩社区与商业媒体、8 个活跃开源仓库 Issues、9 路专家原生 Atom/RSS（共 37 路启用信源），以及解耦运行的官方 X Community Notes（T+48h）延迟争议快照。
+以**自身商人视角**聚焦**全球（尤其是中国 ↔ 其他地区）双向信息差与外贸/跨境商业机会**的多语种信号观察站，坚持**逐环证实、不拍脑袋假设**的逻辑链（同时输出机会拆解与采购/消费避坑提醒）。覆盖中/英/日/韩社区与商业媒体、8 个活跃开源仓库 Issues、9 路专家原生 Atom/RSS、8 路采购、制造、风险与替代线索（共 45 路启用信源），以及解耦运行的官方 X Community Notes（T+48h）延迟争议快照。
 
 - **最新一期**：[https://www.canking.win/news/](https://www.canking.win/news/)
 - **历史归档**：[https://www.canking.win/news/archive/](https://www.canking.win/news/archive/)
 - **时区口径**：America/Phoenix · MST（`UTC-7`，无夏令时）
 - **更新节奏**：主线日报每日约凌晨 2:00（MST）更新；X Community Notes 延迟快照每 3 天刷新一次
+
+## 每日商业决策
+
+首屏依次回答今天查什么、能省什么、哪些投入应暂缓、有哪些履约风险。每个候选写明买家、现有预算、替代方案、验证动作和停止条件。两个市场同时出现信号最多证明两侧有关注，进一步判断需要可比证据。允许零候选。
+
+**现有定时任务升级**　外部任务先读取 [AGENTS.md](AGENTS.md) 和 [每日流程](playbook/RUNBOOKS_AND_PITFALLS.md)，由人或 AI 按 [新版契约](playbook/SCHEMAS.md) 撰写导读与洞察。仅执行 Python 命令不会自动产生商业结论。旧版洞察不能直接发布。保留运行机上被忽略的 `data/`，跨日复盘依赖这里的本地记录。
 
 ## 目录结构
 
@@ -14,7 +20,7 @@
 ├── AGENTS.md                       # 跨 AI Agent 通用总契约（唯一事实源）
 ├── CLAUDE.md / GEMINI.md           # 各 Agent 自动加载的薄入口（指向 AGENTS.md）
 ├── playbook/                       # 深度工程与编辑规范（不对外发布至 docs/）
-│   ├── ARCHITECTURE.md             # 架构数据流、37 路信源盘点、函数与算法阈值
+│   ├── ARCHITECTURE.md             # 架构数据流、45 路信源盘点、函数与算法阈值
 │   ├── SCHEMAS.md                  # 配置文件、本地 data/*.json 与 manifest.json 契约
 │   ├── EDITORIAL_AND_VIBE.md       # OPC 选品标尺、多语种导读与零 JS 视觉规范
 │   └── RUNBOOKS_AND_PITFALLS.md    # 操作手册、已验证踩坑记录与演进 Backlog
@@ -55,7 +61,7 @@
 仅使用 Python 3 标准库，无需额外依赖（原始中间快照写入被 `.gitignore` 忽略的 `data/` 目录）：
 
 ```bash
-# 1. 运行主线 37 路信源采集并输出到 data/
+# 1. 运行主线 45 路信源采集并输出到 data/
 OPC_OUT_DIR=data OPC_TZ_OFFSET=-7 OPC_TZ_LABEL=MST \
   python3 scripts/opc_radar_demo.py --watchlist config/opc_watchlist.json
 
@@ -63,7 +69,11 @@ OPC_OUT_DIR=data OPC_TZ_OFFSET=-7 OPC_TZ_LABEL=MST \
 OPC_TZ_OFFSET=-7 OPC_TZ_LABEL=MST \
   python3 scripts/x_community_notes_radar.py --hours 72 --top 20 --join-status --oembed-top 10 --out-dir data
 
-# 3. 从本地快照渲染并发布到 docs/（自动更新最新页与归档索引）
+# 3. X 更新后刷新队列，阅读 review_queue.json，按契约完成导读和商业判断
+OPC_OUT_DIR=data python3 scripts/opc_radar_demo.py --from-cache --prepare
+python3 scripts/verify_repo.py --check-data data
+
+# 审核通过后从本地快照生成 docs/ 和私有决策记录
 OPC_OUT_DIR=data python3 scripts/opc_radar_demo.py \
   --from-cache --watchlist config/opc_watchlist.json --publish-dir docs
 

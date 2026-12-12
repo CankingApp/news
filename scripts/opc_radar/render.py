@@ -7,6 +7,7 @@ from collections import Counter
 from typing import Any, Dict, List, Optional
 
 from .config import SignalItem
+from .governance import LEVELS
 from .scoring import build_enrich_index, lookup_enrich
 
 
@@ -29,6 +30,7 @@ def build_svg_bar_chart(counts: Counter, label_suffix_fn, total: int, accent_mod
         for f in (0.25, 0.5, 0.75, 1.0)
     ]
     bars = []
+    compact = []
     for idx, k in enumerate(rows):
         y = top_pad + idx * row_h
         cnt = counts[k]
@@ -44,6 +46,7 @@ def build_svg_bar_chart(counts: Counter, label_suffix_fn, total: int, accent_mod
         )
         safe_k = html.escape(disp_k)
         suffix = html.escape(label_suffix_fn(k, cnt, total))
+        compact.append(f'<li><span>{safe_k}</span><b>{suffix}</b></li>')
         bars.append(
             f'<g class="bar-row">'
             f"<title>{safe_k}：{suffix}</title>"
@@ -56,68 +59,57 @@ def build_svg_bar_chart(counts: Counter, label_suffix_fn, total: int, accent_mod
         f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="{html.escape(aria)}">'
         + "".join(grid)
         + "".join(bars)
-        + "</svg>"
+        + '</svg><ul class="compact-chart">' + "".join(compact) + "</ul>"
     )
 
 
-def build_svg_matrix_chart(opportunities: List[Dict[str, Any]]) -> str:
-    width, height = 720, 420
-    left, right, top, bottom = 78, 36, 44, 62
-    pw = width - left - right
-    ph = height - top - bottom
-    mid_x = left + pw * 0.5
-    mid_y = top + ph * 0.5
+def reference_links(urls):
+    return " ".join(f'<a href="{html.escape(u, quote=True)}" rel="noopener noreferrer">原文 {i}</a>'
+                    for i, u in enumerate(urls, 1))
 
-    def sx(val: float) -> float:
-        return left + ((max(1.0, min(10.0, val)) - 1.0) / 9.0) * pw
 
-    def sy(val: float) -> float:
-        return top + ph - ((max(1.0, min(10.0, val)) - 1.0) / 9.0) * ph
-
-    elems = [
-        f'<rect x="{left}" y="{top}" width="{pw * 0.5:.1f}" height="{ph * 0.5:.1f}" fill="#DBEAFE" opacity="0.45" />',
-        f'<rect x="{left}" y="{top}" width="{pw}" height="{ph}" fill="none" stroke="var(--hair)" stroke-width="1" />',
-        f'<line x1="{mid_x:.1f}" y1="{top}" x2="{mid_x:.1f}" y2="{top + ph}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4 4" />',
-        f'<line x1="{left}" y1="{mid_y:.1f}" x2="{left + pw}" y2="{mid_y:.1f}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4 4" />',
-        f'<text x="{left + 12}" y="{top + 20}" class="quad-hi">OPC 黄金切入区（低门槛 · 快变现）</text>',
-        f'<text x="{left + pw - 12}" y="{top + 20}" text-anchor="end" class="quad-lbl">高价值深水区（高门槛 · 高复购）</text>',
-        f'<text x="{left + 12}" y="{top + ph - 12}" class="quad-lbl">轻试水 / 引流区（低门槛 · 慢变现）</text>',
-        f'<text x="{left + pw - 12}" y="{top + ph - 12}" text-anchor="end" class="quad-lbl">谨慎规避区（重投入 · 周期长）</text>',
-        f'<text x="{left + pw / 2:.1f}" y="{height - 16}" text-anchor="middle" class="svg-axis">综合执行难度（技术 + 获客 + 合规，越往右越难 →）</text>',
-        f'<text x="24" y="{top + ph / 2:.1f}" text-anchor="middle" transform="rotate(-90 24 {top + ph / 2:.1f})" class="svg-axis">变现速度与毛利潜力（越高越优 →）</text>',
-        f'<text x="{left}" y="{top + ph + 20}" text-anchor="middle" class="svg-tick">1 低</text>',
-        f'<text x="{mid_x:.1f}" y="{top + ph + 20}" text-anchor="middle" class="svg-tick">5.5 中</text>',
-        f'<text x="{left + pw}" y="{top + ph + 20}" text-anchor="middle" class="svg-tick">10 高</text>',
-        f'<text x="{left - 12}" y="{top + ph + 4}" text-anchor="end" class="svg-tick">1</text>',
-        f'<text x="{left - 12}" y="{mid_y + 4:.1f}" text-anchor="end" class="svg-tick">5.5</text>',
-        f'<text x="{left - 12}" y="{top + 8}" text-anchor="end" class="svg-tick">10</text>',
-    ]
-
-    for idx, opp in enumerate(opportunities):
-        cx = sx(float(opp.get("difficulty_x", 5)))
-        cy = sy(float(opp.get("margin_speed_y", 5)))
-        dx = float(opp.get("label_dx", 15))
-        dy = float(opp.get("label_dy", 4))
-        anchor = opp.get("label_anchor", "start")
-        col = opp.get("color_token", "var(--accent)")
-        plot_lbl = html.escape(f"0{idx + 1} {opp.get('plot_label', opp['short_label'])}")
-        tip = html.escape(
-            f"0{idx + 1} {opp['title']}｜难度 {opp['difficulty_x']}/10，潜力 {opp['margin_speed_y']}/10｜启动 {opp['startup_range']}"
-        )
-        elems.append(
-            f'<g class="pt">'
-            f"<title>{tip}</title>"
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="11" fill="{col}" stroke="#FFFFFF" stroke-width="2" />'
-            f'<text x="{cx:.1f}" y="{cy + 4:.1f}" text-anchor="middle" class="pt-num">{idx + 1}</text>'
-            f'<text x="{cx + dx:.1f}" y="{cy + dy:.1f}" text-anchor="{anchor}" class="pt-label">{plot_lbl}</text>'
-            f"</g>"
-        )
-
-    return (
-        f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="OPC 跨区域候选商机四象限矩阵">'
-        + "".join(elems)
-        + "</svg>"
-    )
+def render_decisions(report):
+    esc = html.escape
+    brief = report.get("merchant_brief", {})
+    blocks = []
+    for key, title in (("do_watch", "今天先查"), ("save", "可省的支出"),
+                       ("dont_buy", "暂缓投入"), ("protect", "履约与风险")):
+        lines = "".join(f"<li>{esc(t)}</li>" for t in brief.get(key, []))
+        if lines:
+            style = "mb-dont" if key in ("dont_buy", "protect") else "mb-watch"
+            blocks.append(f'<div class="mb-col {style}"><h4>{title}</h4><ul>{lines}</ul></div>')
+    parts = ['<div class="merchant-brief">' + "".join(blocks) + "</div>",
+             '<div class="sub-meta">决策依据　' + reference_links(brief.get("urls", [])) + "</div>"]
+    opportunities = report.get("opportunities", [])
+    active = {opp["id"] for opp in opportunities}
+    if report.get("changes"):
+        parts.append('<h2 class="sec">上期判断有何变化</h2>')
+        for row in report["changes"]:
+            anchor = ""
+            if row["state"] == "待核验" and row["id"] not in active:
+                anchor = f' id="lead-{esc(row["id"])}"'
+            parts.append(f'<p><strong{anchor}>{esc(row["title"])}</strong>　{esc(row["previous"])} → '
+                         f'{esc(row["state"])}　{esc(row["change"])} {reference_links(row["urls"])}</p>')
+    if not opportunities:
+        parts.append('<p class="sec">本期没有新增可推荐的商机。继续核验已有线索，暂缓新投入。</p>')
+    else:
+        parts.append('<h2 class="sec">商机核验清单</h2>')
+    for i, opp in enumerate(opportunities, 1):
+        anchor = "" if opp["merchant_verdict"]["stance"] == "直接 Pass" else f' id="lead-{esc(opp["id"])}"'
+        level = opp["level"]
+        links = "　".join(f'<a href="{esc(s["url"], quote=True)}">{esc(s["title"])}</a>'
+                         for s in opp["signals"])
+        parts.append(
+            f'<article class="opp-article"><div class="opp-top"><div class="opp-num">{i:02}</div>'
+            f'<div class="opp-heading"><h3{anchor}>{esc(opp["title"])}</h3>'
+            f'<strong>L{level} · {LEVELS[level]}　/　{esc(opp["effort"])}　/　'
+            f'{esc(opp["merchant_verdict"]["stance"])}</strong></div></div>'
+            f'<p>{esc(opp["change"])}</p><p><b>买家</b>　{esc(opp["buyer"])}　'
+            f'<b>预算</b>　{esc(opp["budget"])}</p>'
+            f'<p><b>现有替代</b>　{esc(opp["alternative"])}</p>'
+            f'<p class="stop"><b>停止条件</b>　{esc(opp["stop_if"])}</p>'
+            f'<p class="opp-signals">{links}</p>{render_logic_chain_block(opp)}</article>')
+    return "".join(parts)
 
 
 def render_x_notes_section(
@@ -153,9 +145,7 @@ def render_x_notes_section(
                     f'<a href="{safe_url}" target="_blank" rel="noopener noreferrer" class="title-en">查看原帖与官方 Community Notes 原文 ↗</a>'
                 )
             else:
-                raw_sum = it.get("note_summary", "").strip()
-                short_cue = html.escape((raw_sum[:110].rstrip() + "…") if len(raw_sum) > 110 else raw_sum)
-                title_block = f'<div class="title-zh"><a href="{safe_url}" target="_blank" rel="noopener noreferrer" class="title-main-link">{short_cue}</a></div>'
+                title_block = '<div class="title-zh">待补中文导读</div>'
         else:
             title_block = (
                 f'<div class="title-zh">{html.escape(zh)}</div>'
@@ -188,7 +178,7 @@ def render_x_notes_section(
         + '</p>'
         f'<div class="ledger">'
         f'<div class="ledger-head">'
-        f"<div>商业分</div><div>状态 / 来源</div><div>{'原创中文导读与原帖链接' if public_mode else '官方注释摘要与原帖链接（含中文导读）'}</div><div>命中争议类型</div>"
+        f"<div>线索分</div><div>状态 / 来源</div><div>{'原创中文导读与原帖链接' if public_mode else '官方注释摘要与原帖链接（含中文导读）'}</div><div>命中争议类型</div>"
         f"</div>"
         f"{''.join(rows)}"
         f"</div>"
@@ -233,7 +223,7 @@ def render_logic_chain_block(opp: Dict[str, Any]) -> str:
     parts: List[str] = ['<div class="logic-panel">']
     if gap_type or info_gap or trade_mech:
         if gap_type == "bidirectional":
-            badge = '<span class="gap-badge gap-bi mono">双向信息差 · 已交叉</span>'
+            badge = '<span class="gap-badge gap-bi mono">双侧有信号 · 差异另行核验</span>'
         elif gap_type == "one_sided_pending":
             badge = '<span class="gap-badge gap-one mono">单侧线索 · 待补对侧验证</span>'
         else:
@@ -260,6 +250,8 @@ def render_logic_chain_block(opp: Dict[str, Any]) -> str:
             src_chk = html.escape(str(row.get("source_or_check", "")))
             meta_prefix = "依据：" if is_ok else "待核验："
             meta_html = f'<div class="chain-meta">{meta_prefix}{src_chk}</div>' if src_chk else ""
+            if is_ok:
+                meta_html += reference_links(row.get("urls", []))
             c_rows.append(
                 '<li class="chain-row">'
                 f'<span class="chain-step mono">{step}</span>'
@@ -268,7 +260,7 @@ def render_logic_chain_block(opp: Dict[str, Any]) -> str:
                 '</li>'
             )
         if c_rows:
-            parts.append('<div class="chain-wrap"><h5>无假设因果逻辑链（逐环标明证实状态）</h5><ol class="chain-list">' + "".join(c_rows) + '</ol></div>')
+            parts.append('<div class="chain-wrap"><h5>交易证据与待核验事项</h5><ol class="chain-list">' + "".join(c_rows) + '</ol></div>')
 
     if verdict:
         stance = html.escape(str(verdict.get("stance", "先核验再掏钱")))
@@ -324,16 +316,11 @@ def render_html_report(
     ind_avg = {k: sum(x.commercial_score for x in by_industry[k]) / len(by_industry[k]) for k in ordered_industries}
     reg_counts = Counter(x.region_bucket for x in items)
 
-    high_cnt = sum(1 for x in items if x.commercial_score >= 25)
+    high_cnt = sum(1 for x in items if x.commercial_score >= 50)
     ok_sources = sum(1 for v in source_status.values() if v > 0)
-    total_sources = len(source_status) if source_status else len(SOURCE_CONFIG)
-    pain_and_issue_cnt = len(by_industry.get("社区直白痛点（Reddit / V2EX / HN）", [])) + len(
-        by_industry.get("开源生态真实 Issues（GitHub）", [])
-    )
+    total_sources = len(source_status)
     embedded_x_cnt = sum(len(x.referenced_x_urls) for x in items)
-    x_cn_uniq = int((x_digest or {}).get("unique_tweets", 0))
 
-    top_avg_ind = max(ordered_industries, key=lambda k: ind_avg[k]) if ordered_industries else ""
 
     svg_reg = build_svg_bar_chart(
         reg_counts,
@@ -352,24 +339,24 @@ def render_html_report(
 
     opportunities = insights_payload.get("opportunities", [])
     rejected = insights_payload.get("rejected", [])
-    svg_mat = build_svg_matrix_chart(opportunities)
+
 
     non_us = sum(v for k, v in reg_counts.items() if k != "美国 / 北美")
     non_us_pct = round(non_us / len(items) * 100) if items else 0
     us_pct = 100 - non_us_pct
 
-    reg_fig_title = f"扩充开源 Issues 与专家源后，非美/跨国区域信号占比保持 {non_us_pct}%（美国 / 北美占 {us_pct}%）"
-    ind_fig_title = f"{top_avg_ind}单条均分最高（{ind_avg[top_avg_ind]:.1f} 分），全库高潜信号共 {high_cnt} 条"
+    reg_fig_title = f"非美及跨国信号占比  {non_us_pct}%（美国 / 北美占 {us_pct}%）"
+    ind_fig_title = f"全库优先核验信号共 {high_cnt} 条"
     hero_h1 = insights_payload.get(
         "headline",
-        f"27 路多语种雷达 + 延迟 X 争议扫描：{len(items)} 条主线信号提炼出 {len(opportunities)} 个 OPC 商机",
+        f"多语种雷达 + 延迟 X 争议扫描：{len(items)} 条主线信号提炼出 {len(opportunities)} 个 OPC 商机",
     )
 
     ok_list = [f"{k}({v})" for k, v in source_status.items() if v > 0]
     fail_list = [k for k, v in source_status.items() if v == 0]
     source_summary = "、".join(ok_list) if ok_list else "已从本地多语种快照加载"
     if fail_list:
-        source_summary += f"；本次跳过/超时：{'、'.join(fail_list)}"
+        source_summary += f"；无结果或未连通：{'、'.join(fail_list)}"
     dedup_note = f"跨媒体事件去重已折叠 {folded_count} 条重复或转载条目"
     if embedded_x_cnt:
         dedup_note += f"，并从专家 Atom / 摘要正文中顺藤摸瓜提取出 {embedded_x_cnt} 条公开 X 原帖引用"
@@ -377,7 +364,7 @@ def render_html_report(
     industry_blocks = []
     for ind in ordered_industries:
         ind_items = sorted(by_industry[ind], key=lambda x: (x.commercial_score, x.raw_score), reverse=True)
-        hi_in = sum(1 for x in ind_items if x.commercial_score >= 25)
+        hi_in = sum(1 for x in ind_items if x.commercial_score >= 50)
         rows_html = []
         for it in ind_items:
             safe_url = html.escape(it.url, quote=True)
@@ -387,8 +374,10 @@ def render_html_report(
             safe_src = html.escape(it.source)
             safe_pub = html.escape(it.published_at)
             safe_angle = html.escape(it.opc_angle)
-            score_cls = "score-hi" if it.commercial_score >= 25 else "score-lo"
+            score_cls = "score-hi" if it.commercial_score >= 50 else "score-lo"
             meta_parts = [safe_pub]
+            if it.url in insights_payload.get("carried_urls", set()):
+                meta_parts.append("往期已收录")
             if it.merged_count > 1:
                 rel = f"（含 {', '.join(it.related_sources[:2])}）" if it.related_sources else ""
                 meta_parts.append(html.escape(f"已合并 {it.merged_count} 条同事件{rel}"))
@@ -417,18 +406,18 @@ def render_html_report(
             f'<div class="industry-group">'
             f'<div class="industry-head">'
             f"<h3>{html.escape(ind)}</h3>"
-            f'<span class="industry-stat">{len(ind_items)} 条 · 高潜 {hi_in} 条 · 均分 {ind_avg[ind]:.1f}</span>'
+            f'<span class="industry-stat">{len(ind_items)} 条 · 优先核验 {hi_in} 条 · 均分 {ind_avg[ind]:.1f}</span>'
             f"</div>"
             f'<div class="ledger">'
             f'<div class="ledger-head">'
-            f"<div>商业分</div><div>国家 / 地区与来源</div><div>热点事件 / Issue / 痛点原帖（含中文导读）</div><div>OPC 切入方向</div>"
+            f"<div>线索分</div><div>国家 / 地区与来源</div><div>热点事件 / Issue / 痛点原帖（含中文导读）</div><div>OPC 切入方向</div>"
             f"</div>"
             f"{''.join(rows_html)}"
             f"</div>"
             f"</div>"
         )
 
-    merchant_brief_html = render_merchant_brief(insights_payload.get("merchant_brief"))
+    decisions = render_decisions(insights_payload)
     x_notes_html = render_x_notes_section(x_digest, enrich_map or {}, public_mode=public_mode)
     if nav_mode == "latest":
         nav_links = '<a href="./archive/">历史归档</a><span>·</span><a href="#legal-notice">版权与免责</a>'
@@ -438,98 +427,18 @@ def render_html_report(
         nav_links = '<a href="#legal-notice">版权与免责</a>'
     top_nav_html = (
         '<nav class="top-nav" aria-label="页面导航">'
-        '<span class="top-nav-brand mono">OPC GLOBAL RADAR · v0.6</span>'
+        '<span class="top-nav-brand mono">OPC GLOBAL RADAR · v1.0</span>'
         f'<div class="top-nav-links">{nav_links}</div>'
         '</nav>'
     )
 
-    comp_rows = []
-    for idx, opp in enumerate(opportunities, 1):
-        comp_rows.append(
-            f"<tr>"
-            f'<td><strong>0{idx} {html.escape(opp["short_label"])}</strong><div class="sub-meta">{html.escape(opp["priority"])}</div></td>'
-            f'<td>{html.escape(opp["target_region"])}</td>'
-            f'<td class="num-cell">{html.escape(opp["startup_range"].split("（")[0])}<div class="sub-meta">月运维 {html.escape(opp["monthly_range"].split("（")[0])}</div></td>'
-            f'<td class="num-cell">技 {html.escape(opp["tech_num"])} · 客 {html.escape(opp["gtm_num"])} · 规 {html.escape(opp["comp_num"])}</td>'
-            f'<td class="num-cell">{html.escape(opp["time_to_mvp"])}<div class="sub-meta">回本 {html.escape(opp["payback_short"])}</div></td>'
-            f"</tr>"
-        )
-
-    deep_blocks = []
-    source_registry: List[Tuple[str, str, str]] = []
-    seen_ref_urls = set()
-    for idx, opp in enumerate(opportunities, 1):
-        sig_links = []
-        for s in opp.get("signals", []):
-            sig_links.append(
-                f'<a href="{html.escape(s["url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(s["title"])}</a>'
-                f'（{html.escape(s["region"])}）'
-            )
-            if s["url"] not in seen_ref_urls:
-                seen_ref_urls.add(s["url"])
-                source_registry.append((s["title"], s["url"], s["region"]))
-        logic_html = render_logic_chain_block(opp)
-        cost_lis = "".join(f"<li>{html.escape(c)}</li>" for c in opp.get("cost_breakdown", []))
-        ksf_lis = "".join(f"<li>{html.escape(k)}</li>" for k in opp.get("ksf", []))
-        fail_lis = "".join(f"<li>{html.escape(f)}</li>" for f in opp.get("failure_modes", []))
-        deep_blocks.append(
-            f'<article class="opp-article">'
-            f'<div class="opp-top">'
-            f'<div class="opp-num">0{idx}</div>'
-            f'<div class="opp-heading">'
-            f'<h3>{html.escape(opp["title"])}</h3>'
-            f'<p class="opp-signals">触发信号：{"；".join(sig_links)}</p>'
-            f"</div>"
-            f"</div>"
-            f'<div class="opp-metrics">'
-            f'<div><div class="m-k">优先国家 / 地区</div><div class="m-v">{html.escape(opp["target_region"])}</div></div>'
-            f'<div><div class="m-k">启动成本预估</div><div class="m-v mono">{html.escape(opp["startup_range"])}</div></div>'
-            f'<div><div class="m-k">月运维成本预估</div><div class="m-v mono">{html.escape(opp["monthly_range"])}</div></div>'
-            f'<div><div class="m-k">三维难度（5分制）</div><div class="m-v">技术 {html.escape(opp["tech_num"])} / 获客 {html.escape(opp["gtm_num"])} / 合规 {html.escape(opp["comp_num"])}</div></div>'
-            f'<div><div class="m-k">MVP 与回本估算</div><div class="m-v">{html.escape(opp["time_to_mvp"])} · {html.escape(opp["payback_est"])}</div></div>'
-            f"</div>"
-            f"{logic_html}"
-            f'<div class="opp-body-split">'
-            f"<div>"
-            f"<h4>深度商业逻辑与 OPC 盈利依据</h4>"
-            f'<p>{html.escape(opp["business_logic"])}</p>'
-            f"<h4>MVP 形态、定价梯度与冷启动路径</h4>"
-            f'<p>{html.escape(opp["mvp_and_gtm"])}</p>'
-            f"</div>"
-            f"<div>"
-            f"<h4>成本结构拆解（独立开发常规估算）</h4>"
-            f'<ul class="cost-list">{cost_lis}</ul>'
-            f"</div>"
-            f"</div>"
-            f'<div class="ksf-split">'
-            f'<div class="ksf-col ksf-win">'
-            f"<h4>成功关键（KSF · 必须做对的细节）</h4>"
-            f"<ul>{ksf_lis}</ul>"
-            f"</div>"
-            f'<div class="ksf-col ksf-fail">'
-            f"<h4>失败致命坑（最易踩雷与规避动作）</h4>"
-            f"<ul>{fail_lis}</ul>"
-            f"</div>"
-            f"</div>"
-            f"</article>"
-        )
-
     rej_blocks = [
         f'<div class="rej-item">'
         f'<h3>{html.escape(r["topic"])} <span class="rej-reg">{html.escape(r["region"])}</span></h3>'
-        f'<p>{html.escape(r["reason"])}</p>'
+        f'<p>{html.escape(r["reason"])}</p>{reference_links(r["urls"])}'
         f"</div>"
         for r in rejected
     ]
-
-    src_lis = "".join(
-        f'<li><a href="{html.escape(u, quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(t)}</a> — 地区：{html.escape(reg)}</li>'
-        for t, u, reg in source_registry
-    )
-
-    kpi4_label = "延迟 X 命中争议帖" if x_cn_uniq else "高潜商业信号"
-    kpi4_val = f"{x_cn_uniq:,} 帖" if x_cn_uniq else f"{high_cnt} 条"
-    kpi4_note = f"官方 Community Notes T+48h 快照" if x_cn_uniq else "启发式打分 ≥ 25 分"
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -538,12 +447,11 @@ def render_html_report(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
 <meta name="referrer" content="no-referrer" />
-<title>全球多语种热点与 OPC 商业洞察日报 v0.6 · {html.escape(now_str)}</title>
+<title>全球多语种热点与 OPC 商业洞察日报 v1.0 · {html.escape(now_str)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
-/* Utilitarian · Multilingual Global OPC Decision Brief v0.5 · Compact Answer-First Hero · Hero -> Regional Balance SVG (Teal) -> Industry/Issues/Community Bar SVG (Cobalt) -> Part 1 Seven-Category Open Grid Ledgers + Delayed X Community Notes T+48h Strip -> Part 2 Full-Bleed Band (2x2 Matrix SVG + 1 Open Comparison Table + Deep-Dive Cross-Regional Blueprints) -> Kill-Gate Rejections -> Sources & Feed Health · Inter + Noto Sans SC + IBM Plex Mono · Crisp White (#FFFFFF) + Cool Slate Band (#F4F6F9) + Cobalt (#1D4ED8/#1E3A8A) + Teal (#0F766E/#115E59) + Crimson (#7F1D1D) · 0px Radius · 0 Cards · 1 Table · 3 Inline SVGs */
 :root {{
   --paper: #FFFFFF;
   --band: #F4F6F9;
@@ -1021,108 +929,58 @@ code {{ font-family: "IBM Plex Mono", monospace; font-size: 13px; color: var(--i
   p {{ orphans: 3; widows: 3; }}
   main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child {{ margin-bottom: 0 !important; }}
 }}
+body {{ overflow-wrap:anywhere; }}
+h1 {{ text-wrap:balance; }}
+.deck {{ max-width:none; }}
+.deck a {{ white-space:nowrap; }}
+.compact-chart {{ display:none; list-style:none; margin:0; padding:0; }}
+.compact-chart li {{ display:flex; justify-content:space-between; gap:8px; font-size:13px;
+  padding:8px 0; border-bottom:1px solid var(--hair-soft); }}
+.compact-chart b {{ white-space:nowrap; color:var(--accent-text); }}
+@media screen and (max-width:720px) {{
+  .chart-scroll svg {{ display:none; }}
+  .compact-chart {{ display:block; }}
+}}
+summary {{ cursor:pointer; padding:20px 0; font-weight:700; border-block:2px solid var(--ink); }}
+.stop {{ color:var(--danger-text); }}
+.top-nav, .top-nav-links, .gap-head, .industry-head {{ flex-wrap:wrap; }}
+@media (max-width:600px) {{
+  body {{ padding-top:20px; }}
+  .opp-top {{ grid-template-columns:1fr; gap:6px; }}
+  .sec {{ margin-top:32px; }}
+  .gap-badge, .industry-stat, .rej-reg {{ white-space:normal; }}
+}}
 </style>
 </head>
 <body>
 <main>
   {top_nav_html}
   <h1>{html.escape(hero_h1)}</h1>
-  <p class="deck">采集快照：{html.escape(now_str)}。v0.6 已将追踪名单抽离为可随时增删的 <code>opc_watchlist.json</code>，并发连通 {ok_sources}/{total_sources} 路公开信源：在原有中/欧/日/韩与 Reddit / Ask HN 痛点社区基础上，将 GitHub Issues 扩充为跨 AI 与非 AI B2B 的 8 个高付费意愿仓库（n8n / Dify / Ollama / Claude Code / Open WebUI / Twenty CRM / Documenso / Invoice Ninja，自动过滤 PR 与文档错字），专家原生 Atom/RSS 扩充至 9 路（覆盖 AI 工程、X 精选、SaaS 定价、研发采购、平台战略、支付安全与中文周刊），并继续执行两级跨媒体事件去重。同时解耦接入独立批处理脚本产出的官方 X Community Notes（T+48h）延迟争议快照（商业费用与周期均为独立开发常规估算）。</p>
-
-  <div class="kpi-strip">
-    <div>
-      <div class="kpi-label">主线去重信号</div>
-      <div class="kpi-val">{len(items)} 条</div>
-      <div class="kpi-note">连通 {ok_sources}/{total_sources} 源 · 折叠 {folded_count} 条重复</div>
-    </div>
-    <div>
-      <div class="kpi-label">一手痛点与 Issues</div>
-      <div class="kpi-val">{pain_and_issue_cnt} 条</div>
-      <div class="kpi-note">Reddit + V2EX + Ask HN + GitHub</div>
-    </div>
-    <div>
-      <div class="kpi-label">非美/跨国占比</div>
-      <div class="kpi-val">{non_us_pct}%</div>
-      <div class="kpi-note">中 / 欧 / 日 / 韩 / 开源生态均衡</div>
-    </div>
-    <div>
-      <div class="kpi-label">{html.escape(kpi4_label)}</div>
-      <div class="kpi-val">{html.escape(kpi4_val)}</div>
-      <div class="kpi-note">{html.escape(kpi4_note)}</div>
-    </div>
-  </div>
-
+  <p class="deck">{html.escape(now_str)}　·　{len(opportunities)} 条候选　·　{ok_sources}/{total_sources} 路有结果　·　<a href="#sources">查阅信号账本 ↓</a></p>
+  {decisions}
   <section class="sec">
-    <h2>全球区域分布、开源 Issues 与多源信号账本</h2>
-    <p class="measure">将「新闻宏观变化（Japan Times / DW / BBC / 36氪）」「社区直白吐槽（Reddit / V2EX / Ask HN）」「开源工程断点（GitHub Issues）」「专家人工降噪（Simon Willison / Latent Space / Techmeme）」与「全站延迟打假（X Community Notes）」分层并置后，可以交叉核验一个痛点是否真实跨平台、跨语种存在。</p>
-
+    <h2>暂不投入的方向</h2>
+    <div class="rej-grid">{''.join(rej_blocks) or "本期无新增否决项。"}</div>
+  </section>
+  <details id="sources" class="sec">
+    <summary>全球信号账本　{len(items)} 条 · 本地首次收录 {insights_payload.get("new_count", 0)} 条</summary>
+    <p>采集与筛选口径　{html.escape(source_summary)}。{html.escape(dedup_note)}。</p>
+    <p>分数仅用于安排核验顺序。采购、替换和损失线索可进入优先队列，不能据此推断付费概率。空结果包含访问失败或本次无匹配。</p>
     <figure>
       <div class="fig-title">{html.escape(reg_fig_title)}</div>
-      {svg_reg}
+      <div class="chart-scroll">{svg_reg}</div>
       <figcaption>统计口径：按事件首要影响区域归入互斥分组，各分组条数之和严格等于 {len(items)} 条主线信号。</figcaption>
     </figure>
 
     <figure>
       <div class="fig-title">{html.escape(ind_fig_title)}</div>
-      {svg_ind}
-      <figcaption>统计口径：采用中/英/日/韩四语种统一启发式规则打分（满分 100，含开源部署/集成故障加权，并过滤纯文档与错字 Issue）。</figcaption>
+      <div class="chart-scroll">{svg_ind}</div>
+      <figcaption>统计口径：按标题与来源识别意向，线索分达到 50 优先核验。各行业均分不代表市场规模。</figcaption>
     </figure>
-
-    <div class="note-split">
-      <h3>本次 {total_sources} 路信源连通与去重明细</h3>
-      <p>{html.escape(source_summary)}。{html.escape(dedup_note)}。GitHub Issues 默认免 Key 拉取（设置环境变量 <code>GITHUB_TOKEN</code> 可提升限额）；Reddit 通过免 Key 的 Arctic Shift 接口拉取并支持 Google News RSS 降级。</p>
-    </div>
 
     {''.join(industry_blocks)}
-    {x_notes_html}
-  </section>
-
-  <section class="sec band">
-    <h2>跨区域 OPC 深度商业洞察与可执行拆解</h2>
-    {merchant_brief_html}
-    <p class="measure">以下 {len(opportunities)} 个候选方向结合了社区直白痛点、GitHub 真实部署断点、多国监管动态与专家/延迟 X 争议线索，按执行难度与首单变现速度排序拆解。</p>
-
-    <figure>
-      <div class="fig-title">{html.escape(insights_payload.get("matrix_title", "轻量化痛点工具、开源封装与合规插件落入 OPC 黄金切入区"))}</div>
-      {svg_mat}
-      <figcaption>坐标说明：横轴为技术、获客与合规三项综合难度（1–10，越低越适合 1 人独立跑通）；纵轴为首单变现速度与毛利潜力（1–10）。悬停圆点查看摘要。</figcaption>
-    </figure>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>候选项目方向与优先级</th>
-            <th>首发国家 / 地区</th>
-            <th>启动与月运维预估</th>
-            <th>三维难度（5分制）</th>
-            <th>MVP 与回本估算</th>
-          </tr>
-        </thead>
-        <tbody>
-          {''.join(comp_rows)}
-        </tbody>
-      </table>
-    </div>
-
-    {''.join(deep_blocks)}
-  </section>
-
-  <section class="sec">
-    <h2>被一票否决的高热度信号（Kill-Gate 复盘）</h2>
-    <p class="measure">以下高热话题虽保留在上方数据账本中，但不建议一人公司直接投入开发：</p>
-    <div class="rej-grid">
-      {''.join(rej_blocks)}
-    </div>
-  </section>
-
-  <section class="sec">
-    <h2>核心参考信源与运行命令</h2>
-    <p class="measure">日常轻量更新运行 <code>python3 opc_radar_demo.py</code>（秒级拉取全部 {total_sources} 路启用信源）；离线延迟 X 批处理运行 <code>python3 x_community_notes_radar.py --hours 72 --top 20</code>（可选加 <code>--join-status</code> 与 <code>--oembed-top 5</code>）；重渲染快照运行 <code>python3 opc_radar_demo.py --from-cache</code>。</p>
-    <ol class="src-list">
-      {src_lis}
-    </ol>
-  </section>
+    {x_notes_html or "<p>本期未载入 X 延迟快照。</p>"}
+  </details>
 
   <footer id="legal-notice" class="site-footer">
     <p><strong>&copy; 2026 changxing.ai · All Rights Reserved.</strong> 本站原创中文导读、评分框架、排版与商业洞察均保留所有权利，未经书面许可禁止商业使用、批量抓取或二次分发；所引用的第三方标题、商标、来源名称与外部链接版权归原作者或原平台所有，仅作事实索引与研究参考。</p>

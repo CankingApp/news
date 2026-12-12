@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""OPC Global Multilingual Hotspot & Demand Radar (v0.6 · 37 active sources).
+"""OPC Global Multilingual Hotspot & Demand Radar (v1.0).
 
 Thin, backward-compatible CLI entrypoint backed by the pure-stdlib ``opc_radar`` package:
 - Combines 20 embedded regional/community base feeds with active GitHub Issues (8 enabled,
-  4 standby) and expert Atom/RSS feeds (9 enabled) from ``config/opc_watchlist.json``.
+  4 standby) expert Atom/RSS feeds (9 enabled) and trade feeds (8 enabled) from ``config/opc_watchlist.json``.
 - Scores multilingual signals (ZH/EN/JA/KO), applies 2-stage cross-outlet event deduplication,
   and resolves ``opc_signal_enrich_global.json`` by canonical URL first (with exact and
   whitespace-normalized title fallbacks, plus ``cn:<note_id>`` for X Community Notes).
@@ -36,6 +36,7 @@ _SCRIPT_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPT_DIR not in sys.path:
     sys.path.insert(0, _SCRIPT_DIR)
 
+from opc_radar.governance import prepare, read, review, save
 from opc_radar import (  # noqa: E402,F401
     EN_STOPWORDS,
     PAIN_AND_BIZ_RULES,
@@ -49,7 +50,6 @@ from opc_radar import (  # noqa: E402,F401
     SignalItem,
     build_enrich_index,
     build_svg_bar_chart,
-    build_svg_matrix_chart,
     canonicalize_url,
     clean_text,
     detect_region,
@@ -164,31 +164,38 @@ def run_self_test() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="OPC Global Multilingual Hotspot & Demand Radar v0.6")
-    parser.add_argument("--from-cache", action="store_true", help="Re-score, re-cluster, and render from existing opc_signals_global.json")
+    parser = argparse.ArgumentParser(description="OPC Global Multilingual Hotspot & Demand Radar v1.0")
+    parser.add_argument("--from-cache", action="store_true", help="Validate and render reviewed cache without fetching")
     parser.add_argument("--watchlist", type=Path, default=None, help="Path to opc_watchlist.json")
     parser.add_argument("--public-mode", action="store_true", help="Omit long verbatim third-party Community Notes text when Chinese digest exists")
     parser.add_argument("--publish-dir", type=Path, default=None, help="Publish static GitHub Pages bundle (index.html, archive/, .nojekyll, robots.txt)")
-    parser.add_argument("--edition-date", default=None, help="Override archive date YYYY-MM-DD")
+    parser.add_argument("--edition-date", default=None, help="Assert expected archive date YYYY-MM-DD")
     parser.add_argument("--self-test", action="store_true", help="Run offline unit tests and exit")
+    parser.add_argument("--prepare", action="store_true", help="Refresh review queue from cache after an X update")
     args = parser.parse_args()
+    if (args.publish_dir or args.prepare) and not args.from_cache:
+        parser.error("发布或刷新审核队列必须使用 --from-cache")
+    if args.prepare and args.publish_dir:
+        parser.error("准备和发布必须分开执行")
 
     if args.self_test:
         run_self_test()
         return
 
-    out_dir = Path(os.environ.get("OPC_OUT_DIR", "."))
+    out_dir = Path(os.environ.get("OPC_OUT_DIR", "data"))
     out_dir.mkdir(parents=True, exist_ok=True)
     snap_path = out_dir / "opc_signals_global.json"
     status_path = out_dir / "opc_source_status.json"
 
-    if args.from_cache and snap_path.exists():
-        print(f"Loading cached global snapshot from {snap_path}...")
-        payload = json.loads(snap_path.read_text(encoding="utf-8"))
-        raw_rows = payload if isinstance(payload, list) else payload.get("items", [])
-        now_str = payload.get("captured_at", "2026-12-11 UTC") if isinstance(payload, dict) else "2026-12-11 UTC"
-        prev_folded = int(payload.get("folded_duplicates", 0)) if isinstance(payload, dict) else 0
-        source_status = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
+    x_path = out_dir / "x_community_notes_digest.json"
+    if args.from_cache:
+        if not snap_path.exists() or not status_path.exists():
+            parser.error("缓存缺失，禁止静默重新采集")
+        if args.prepare:
+            prepare(out_dir, read(snap_path), read(status_path), read(x_path) if x_path.exists() else None)
+            return
+        items, source_status, insights_payload, now_str, folded_total, x_digest, enrich_map, journal = review(out_dir)
+        clusters = []
     else:
         active_sources = load_sources(out_dir, args.watchlist)
         print(f"Concurrently fetching {len(active_sources)} global multilingual, GitHub Issues & expert sources...")
@@ -207,38 +214,16 @@ def main() -> None:
         off_str = f"UTC{sign}{int(abs(tz_offset_h))}" if tz_offset_h.is_integer() else f"UTC{sign}{abs(tz_offset_h):g}"
         local_dt = now_utc + timedelta(hours=tz_offset_h)
         now_str = f"{local_dt.strftime('%Y-%m-%d %H:%M')} {tz_label}（{off_str} · {now_utc.strftime('%H:%M UTC')}）"
-        prev_folded = 0
-        status_path.write_text(json.dumps(source_status, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    enrich_path = out_dir / "opc_signal_enrich_global.json"
-    enrich_map = json.loads(enrich_path.read_text(encoding="utf-8")) if enrich_path.exists() else {}
-
-    items, folded_now, clusters = enrich_and_score(raw_rows, enrich_map)
-    folded_total = prev_folded + folded_now if args.from_cache else folded_now
-    snap_path.write_text(
-        json.dumps(
-            {
-                "version": "0.6",
-                "captured_at": now_str,
-                "folded_duplicates": folded_total,
-                "dedup_clusters": clusters,
-                "items": [asdict(x) for x in items],
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
-
-    x_digest_path = out_dir / "x_community_notes_digest.json"
-    x_digest = json.loads(x_digest_path.read_text(encoding="utf-8")) if x_digest_path.exists() else None
-
-    insights_path = out_dir / "opc_insights_global.json"
-    insights_payload = (
-        json.loads(insights_path.read_text(encoding="utf-8"))
-        if insights_path.exists()
-        else {"opportunities": [], "rejected": []}
-    )
+        items, folded_total, clusters = enrich_and_score(raw_rows, {})
+        if not items:
+            parser.error("本次没有信号，保留上次快照")
+        snapshot = dict(version="1.0", captured_at=now_str, folded_duplicates=folded_total,
+                        dedup_clusters=clusters, items=[asdict(x) for x in items])
+        save(status_path, source_status)
+        save(snap_path, snapshot)
+        prepare(out_dir, snapshot, source_status, read(x_path) if x_path.exists() else None)
+        print(f"Captured {len(items)} signals. Review {out_dir / 'review_queue.json'} before publishing.")
+        return
 
     html_out = render_html_report(
         items,
@@ -256,6 +241,8 @@ def main() -> None:
 
     if args.publish_dir is not None:
         edition_date = args.edition_date or extract_edition_date(now_str)
+        if edition_date != now_str[:10] or any(d > edition_date for d in journal):
+            parser.error("日期不匹配或试图回退最新期次")
         latest_html = render_html_report(
             items,
             source_status,
@@ -290,11 +277,12 @@ def main() -> None:
             "x_cn_unique": int((x_digest or {}).get("unique_tweets", 0)),
         }
         publish_static_site(args.publish_dir, edition_date, latest_html, archive_html, meta)
+        save(out_dir / "decision_journal.json", journal)
         print(f"Published static site to {args.publish_dir} (edition {edition_date}, public_mode=True)")
 
     print(
         f"\nDone! Unique signals: {len(items)} | Folded duplicates: {folded_total} | "
-        f"High-potential (>=25): {sum(1 for x in items if x.commercial_score >= 25)}"
+        f"Review leads (>=50): {sum(1 for x in items if x.commercial_score >= 50)}"
     )
     if clusters:
         print("Merged event clusters:", clusters[:5])

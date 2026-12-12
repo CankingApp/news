@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 import os
 import re
 import socket
@@ -90,7 +91,9 @@ def fetch_rss_any(cfg: Dict[str, Any]) -> Tuple[str, bool, List[Dict[str, Any]]]
                 pub = clean_text(child.text or "")
             elif ctag in ("description", "summary", "encoded", "content") and len(body_blob) < 8000:
                 body_blob += " " + (child.text or "".join(child.itertext()))
-        if title and link and link.startswith("http"):
+        if cfg.get("include") and not re.search(cfg["include"], title, re.I):
+            continue
+        if title and link.startswith(("http://", "https://")):
             x_urls = list(dict.fromkeys(X_STATUS_RE.findall(body_blob)))[:3]
             rows.append(
                 {
@@ -101,7 +104,7 @@ def fetch_rss_any(cfg: Dict[str, Any]) -> Tuple[str, bool, List[Dict[str, Any]]]
                     "lang": cfg["lang"],
                     "title": title,
                     "url": link,
-                    "published_at": pub[:16] if pub else "近期",
+                    "published_at": pub or "日期待查证",
                     "raw_score": 0,
                     "referenced_x_urls": x_urls,
                 }
@@ -311,8 +314,36 @@ def fetch_reddit_arctic(cfg: Dict[str, Any]) -> Tuple[str, bool, List[Dict[str, 
     return fetch_rss_any(fb_cfg)
 
 
-def dispatch_source(cfg: Dict[str, Any]) -> Tuple[str, bool, List[Dict[str, Any]]]:
+def fetch_tenders(cfg: Dict[str, Any]) -> Tuple[str, bool, List[Dict[str, Any]]]:
+    """Only active goods notices with a future deadline and an official document."""
+    releases = json.loads(http_get(cfg["url"]) or "{}").get("releases", [])
+    rows = []
+    for release in releases:
+        tender = release.get("tender", {})
+        if tender.get("status") != "active" or tender.get("mainProcurementCategory") != "goods":
+            continue
+        end = tender.get("tenderPeriod", {}).get("endDate", "")
+        try:
+            if datetime.fromisoformat(end.replace("Z", "+00:00")) <= datetime.now(timezone.utc):
+                continue
+        except (ValueError, TypeError):
+            continue
+        url = next((d["url"] for d in tender.get("documents", [])
+                    if d.get("url", "").startswith("https://www.contractsfinder.service.gov.uk/Notice/")), "")
+        if not url or not tender.get("title"):
+            continue
+        rows.append(dict(source=cfg["name"], industry=cfg["industry"], lang=cfg["lang"],
+                         default_region=cfg["default_region"], default_bucket=cfg["default_bucket"],
+                         url=url, title=tender["title"], published_at=release["date"] + " · 截止 " + end))
+        if len(rows) >= cfg["limit"]:
+            break
+    return cfg["name"], bool(rows), rows
+
+
+def _dispatch_source(cfg: Dict[str, Any]) -> Tuple[str, bool, List[Dict[str, Any]]]:
     kind = cfg["kind"]
+    if kind == "ocds":
+        return fetch_tenders(cfg)
     if kind == "rss":
         return fetch_rss_any(cfg)
     if kind == "github_issues":
@@ -324,3 +355,12 @@ def dispatch_source(cfg: Dict[str, Any]) -> Tuple[str, bool, List[Dict[str, Any]
     if kind == "reddit_arctic":
         return fetch_reddit_arctic(cfg)
     return cfg["name"], False, []
+
+
+def dispatch_source(cfg: Dict[str, Any]) -> Tuple[str, bool, List[Dict[str, Any]]]:
+    """Isolate malformed upstream records without hiding programmer errors."""
+    try:
+        return _dispatch_source(cfg)
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError, OSError) as exc:
+        print(f"Invalid source response: {cfg['name']} ({type(exc).__name__})")
+        return cfg["name"], False, []

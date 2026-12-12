@@ -1,5 +1,5 @@
 {
-  "version": "0.6",
+  "version": "1.0",
   "note": "修改 enabled (true/false) 或增删条目即可调整追踪名单，无需改 Python 代码。未配置 GITHUB_TOKEN 时，GitHub Search API 匿名限额为 10 次/分钟，建议同时启用的 github_issues 不超过 8 个；配置 GITHUB_TOKEN 后可放开全部备用仓库。",
   "github_issues": [
     {
@@ -222,6 +222,98 @@
       "limit": 2,
       "enabled": true,
       "why_track": "中文开发者圈高信噪比周刊，稳定覆盖实用开源小工具、独立商业案例与行业变化"
+    }
+  ],
+  "trade_feeds": [
+    {
+      "name": "Contracts Finder",
+      "kind": "ocds",
+      "url": "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?stages=tender&limit=50",
+      "industry": "公开采购",
+      "default_region": "英国",
+      "default_bucket": "欧洲 / 英国",
+      "lang": "en",
+      "limit": 4,
+      "enabled": true
+    },
+    {
+      "name": "CPSC",
+      "kind": "rss",
+      "url": "https://www.cpsc.gov/Newsroom/CPSC-RSS-Feed/Recalls-RSS",
+      "industry": "商品召回与风险",
+      "default_region": "美国",
+      "default_bucket": "美国 / 北美",
+      "lang": "en",
+      "limit": 3,
+      "enabled": true
+    },
+    {
+      "name": "UK Product Safety",
+      "kind": "rss",
+      "url": "https://www.gov.uk/product-safety-alerts-reports-recalls.atom",
+      "industry": "商品召回与风险",
+      "default_region": "英国",
+      "default_bucket": "欧洲 / 英国",
+      "lang": "en",
+      "limit": 3,
+      "enabled": true
+    },
+    {
+      "name": "UK Business and Trade",
+      "kind": "rss",
+      "url": "https://www.gov.uk/government/organisations/department-for-business-and-trade.atom",
+      "industry": "贸易政策",
+      "default_region": "英国",
+      "default_bucket": "欧洲 / 英国",
+      "lang": "en",
+      "limit": 2,
+      "enabled": true
+    },
+    {
+      "name": "IT之家 · 制造",
+      "kind": "rss",
+      "url": "https://www.ithome.com/rss/",
+      "industry": "制造供给线索",
+      "default_region": "中国",
+      "default_bucket": "中国 / 华语区",
+      "lang": "zh",
+      "limit": 3,
+      "enabled": true,
+      "include": "量产|产线|产能|投产|出厂|代工|供应链|国产替代|交付|出海|工厂"
+    },
+    {
+      "name": "V2EX 外包",
+      "kind": "rss",
+      "url": "https://www.v2ex.com/feed/outsourcing.xml",
+      "industry": "外包与询价",
+      "default_region": "中国",
+      "default_bucket": "中国 / 华语区",
+      "lang": "zh",
+      "limit": 3,
+      "enabled": true
+    },
+    {
+      "name": "掘金 · 替代工具",
+      "kind": "rss",
+      "url": "https://juejin.cn/rss",
+      "industry": "替代与竞争",
+      "default_region": "中国",
+      "default_bucket": "中国 / 华语区",
+      "lang": "zh",
+      "limit": 2,
+      "enabled": true,
+      "include": "开源|替代|平替|自托管|本地部署|降本|迁移|涨价"
+    },
+    {
+      "name": "HelloGitHub 月刊",
+      "kind": "rss",
+      "url": "https://hellogithub.com/rss",
+      "industry": "替代与竞争",
+      "default_region": "中国",
+      "default_bucket": "中国 / 华语区",
+      "lang": "zh",
+      "limit": 1,
+      "enabled": true
     }
   ]
 }

@@ -7,6 +7,7 @@ Exit code 0 indicates all checks passed; non-zero lists every violation.
 
 from __future__ import annotations
 
+import argparse
 import json
 import py_compile
 import re
@@ -122,17 +123,30 @@ def run_checks() -> list[str]:
     run_self_test("scripts/opc_radar_demo.py", "OPC-RADAR SELF-TEST PASSED", errors)
     run_self_test("scripts/x_community_notes_radar.py", "SELF-TEST PASSED", errors)
 
+    tests = subprocess.run([sys.executable, str(SCRIPTS_DIR / "test_governance.py")],
+                           cwd=REPO_ROOT, capture_output=True, text=True)
+    if tests.returncode:
+        errors.append("Governance tests failed: " + tests.stderr[-1800:])
+
     # 4. Validate config/opc_watchlist.json
     if CONFIG_WATCHLIST.exists():
         try:
             wl = json.loads(CONFIG_WATCHLIST.read_text(encoding="utf-8"))
-            for key in ("version", "github_issues", "expert_feeds"):
+            for key in ("version", "github_issues", "expert_feeds", "trade_feeds"):
                 if key not in wl:
                     errors.append(f"opc_watchlist.json missing key: {key}")
+            for row in wl.get("trade_feeds", []):
+                if row.get("kind") not in ("ocds", "rss") or not all(row.get(key) for key in
+                        ("industry", "lang", "default_region", "default_bucket", "limit")):
+                    errors.append("Invalid trade feed configuration")
+                try:
+                    re.compile(row.get("include", ""))
+                except re.error:
+                    errors.append("Invalid trade feed filter")
             for row in wl.get("github_issues", []):
                 if not row.get("name") or not row.get("repo") or "/" not in str(row.get("repo")):
                     errors.append(f"Invalid github_issues row in opc_watchlist.json: {row!r}")
-            for row in wl.get("expert_feeds", []):
+            for row in wl.get("expert_feeds", []) + wl.get("trade_feeds", []):
                 url = str(row.get("url", ""))
                 if not row.get("name") or not url.startswith(("http://", "https://")):
                     errors.append(f"Invalid expert_feeds row in opc_watchlist.json: {row!r}")
@@ -150,11 +164,16 @@ def run_checks() -> list[str]:
                     if not isinstance(entry, dict):
                         errors.append(f"manifest.json[{idx}] must be an object")
                         continue
+                    missing = ALLOWED_MANIFEST_KEYS - set(entry)
+                    if missing:
+                        errors.append(f"manifest.json[{idx}] missing fields: {sorted(missing)}")
                     extra = set(entry.keys()) - ALLOWED_MANIFEST_KEYS
                     if extra:
                         errors.append(f"manifest.json[{idx}] has disallowed fields: {sorted(extra)}")
                     fn = entry.get("file", "")
-                    if not fn or not (DOCS_DIR / "archive" / fn).exists():
+                    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.html", str(fn)) or fn != f"{entry.get('date')}.html":
+                        errors.append(f"manifest.json[{idx}] invalid date/file")
+                    elif not (DOCS_DIR / "archive" / fn).exists():
                         errors.append(f"manifest.json[{idx}] references missing archive file: {fn!r}")
         except json.JSONDecodeError as exc:
             errors.append(f"Invalid JSON in docs/archive/manifest.json: {exc}")
@@ -181,6 +200,8 @@ def run_checks() -> list[str]:
             errors.append(f"{rel}: missing no-referrer meta tag")
         if 'id="legal-notice"' not in txt or "All Rights Reserved" not in txt:
             errors.append(f"{rel}: missing #legal-notice All Rights Reserved footer")
+        if any(value not in txt for value in ("canking666@gmail.com", "/LICENSE", "/DISCLAIMER.md")):
+            errors.append(f"{rel}: incomplete contact or rights links")
         if "{top_nav_html}" in txt or "{src_lis}" in txt:
             errors.append(f"{rel}: contains uninterpolated template placeholder")
         if FORBIDDEN_EXTERNAL_URL_RE.search(txt):
@@ -196,6 +217,10 @@ def run_checks() -> list[str]:
         rel_str = p.relative_to(REPO_ROOT).as_posix()
         if rel_str.startswith(("data/", "raw/", "cache/", "tmp/", ".secrets/")):
             continue
+        if p.suffix.lower() in {".json", ".jsonl"} and rel_str not in {
+            "config/opc_watchlist.json", "docs/archive/manifest.json"
+        }:
+            errors.append(f"Unexpected JSON outside local data: {rel_str}")
         if p.suffix.lower() in {".tsv", ".csv", ".parquet", ".zip", ".db", ".sqlite", ".token", ".pat", ".pem", ".key"}:
             errors.append(f"Disallowed data/secret artifact present in repo tree: {rel_str}")
         if p.name == "verify_repo.py":
@@ -228,6 +253,8 @@ def run_checks() -> list[str]:
             text=True,
         ).stdout.splitlines()
         for tracked in ls_raw:
+            if tracked.startswith("data/") or tracked.endswith((".jsonl", ".tsv", ".csv", ".zip", ".db", ".parquet")):
+                errors.append(f"Raw data tracked by git: {tracked}")
             if tracked.endswith(".json") and tracked not in {
                 "config/opc_watchlist.json",
                 "docs/archive/manifest.json",
@@ -238,7 +265,16 @@ def run_checks() -> list[str]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check-data", type=Path, help="Validate local evidence before publishing")
+    args = parser.parse_args()
     errors = run_checks()
+    if args.check_data:
+        from opc_radar.governance import review
+        try:
+            review(args.check_data)
+        except (ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
+            errors.append(f"Review failed: {exc}")
     if errors:
         print(f"VERIFY FAILED ({len(errors)} issue(s)):", file=sys.stderr)
         for err in errors:
@@ -246,7 +282,7 @@ def main() -> int:
         return 1
     html_count = len(list(DOCS_DIR.rglob("*.html")))
     py_count = len(list_script_files())
-    print(f"VERIFY PASSED: {py_count} Python files compiled, both self-tests OK, {html_count} HTML files clean, git/secret hygiene OK.")
+    print(f"VERIFY PASSED: {py_count} Python files compiled, pipeline and governance tests OK, {html_count} HTML files clean, git/secret hygiene OK.")
     return 0
 
 

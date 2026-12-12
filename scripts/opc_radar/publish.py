@@ -173,6 +173,10 @@ def publish_static_site(
 ) -> None:
     arch_dir = publish_dir / "archive"
     arch_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = arch_dir / "manifest.json"
+    entries = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else []
+    if not isinstance(entries, list) or any(e["date"] > edition_date for e in entries):
+        raise ValueError("归档损坏或新期次早于已有归档")
     (publish_dir / ".nojekyll").write_text("", encoding="utf-8")
     (publish_dir / "robots.txt").write_text(
         "User-agent: *\nDisallow: /\n",
@@ -182,15 +186,6 @@ def publish_static_site(
     edition_file = f"{edition_date}.html"
     (arch_dir / edition_file).write_text(archive_html, encoding="utf-8")
 
-    manifest_path = arch_dir / "manifest.json"
-    entries: List[Dict[str, Any]] = []
-    if manifest_path.exists():
-        try:
-            loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, list):
-                entries = loaded
-        except Exception:
-            entries = []
     entries = [e for e in entries if e.get("date") != edition_date]
     entries.append({**meta, "date": edition_date, "file": edition_file})
     entries.sort(key=lambda e: str(e.get("date", "")), reverse=True)

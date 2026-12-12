@@ -100,6 +100,21 @@ def detect_region(title: str, default_region: str, default_bucket: str, lang: st
     return default_region, default_bucket
 
 
+# Ordered intent rules cap topic accumulation. A title can nominate a lead, never verify it.
+INTENTS = (
+    ("promotion", r"looking for (?:brutal |honest )?feedback|feedback on (?:my|our)|show hn:|(?:i|we) (?:built|made|launched)|求反馈|自荐|个人接单|远程接单|我也做了|我做了|作ってみた|만들었습니다", 8, "供给展示 · 仅作竞品观察"),
+    ("supply", r"\bfree .{0,60}(?:template|agent|tool)|免费.{0,20}(模板|工具)|量产|投产|出厂价|代工厂|贴牌供应|产能扩张", 22, "供给线索 · 核价与交付"),
+    ("buyer", r"request for (?:quotation|proposal)|\brfq\b|invitation to tender|(?:need|looking for|seeking) (?:a |an |new )*(?:supplier|manufacturer|vendor)|willing to pay|项目外包|采购公告|询价|招标|求购|寻找供应商|有偿求|見積もり依頼|仕入先募集|견적 요청|공급업체 모집", 68, "采购意向 · 核实预算与资格"),
+    ("switch", r"(?:looking for|need|seeking) (?:a |an )?(replacement|alternative)|switching from|we pay|currently paying|换货代|找替代|求平替|乗り換え|교체하려", 60, "替换意向 · 核实原有支出"),
+    ("loss", r"lost .{0,25}chargeback|charged twice|missed orders?|退货率上升|拒付失败|重复扣费|漏单|二重請求|이중 결제", 58, "损失线索 · 核实原因和频次"),
+    ("risk", r"recalls?\b|product safety (report|alert)|召回|リコール|리콜", 40, "风险提示 · 核对批次与范围"),
+)
+
+
+def classify_intent(title: str) -> str:
+    return next((name for name, pattern, *_ in INTENTS if re.search(pattern, title, re.I)), "context")
+
+
 def score_for_opc(title: str) -> Tuple[int, List[str], str]:
     score = 12
     matched: List[str] = []
@@ -111,7 +126,13 @@ def score_for_opc(title: str) -> Tuple[int, List[str], str]:
             matched.append(m.group(0))
             angles.append(angle)
     best_angle = angles[0] if angles else "泛热点追踪（适合作内容选题）"
-    return min(score, 100), list(dict.fromkeys(matched)), best_angle
+    intent = classify_intent(title)
+    for name, pattern, base, label in INTENTS:
+        if name == intent:
+            score = base + (min(20, (score - 12) // 3) if base >= 50 else 0)
+            matched.insert(0, re.search(pattern, title, re.I).group())
+            return score, list(dict.fromkeys(matched)), label
+    return min(score, 49), list(dict.fromkeys(matched)), best_angle
 
 
 EnrichIndex = Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]
@@ -188,8 +209,13 @@ def enrich_and_score(
         if not title:
             continue
         c_score, matched, angle = score_for_opc(title)
-        if row.get("source", "").startswith("GitHub ·") and int(row.get("raw_score", 0)) >= 10:
-            c_score = min(100, c_score + 8)
+        intent = classify_intent(title)
+        if intent == "context" and row["source"].startswith("GitHub ·") and int(row.get("raw_score", 0)) >= 10:
+            c_score = min(49, c_score + 8)
+        if row["source"] == "Contracts Finder":
+            intent, c_score, angle = "buyer", 70, "公开货物招标 · 核对投标资格"
+        elif row["source"] in ("HelloGitHub 月刊", "掘金 · 替代工具"):
+            intent, c_score, angle = "supply", 22, "替代与竞争 · 不计买家意向"
         meta = lookup_enrich(enrich_index, url=row.get("url", ""), title=title)
         lang = row.get("lang", "en")
         auto_reg, auto_bkt = detect_region(
@@ -212,7 +238,8 @@ def enrich_and_score(
                 raw_score=int(row.get("raw_score", 0)),
                 commercial_score=c_score,
                 matched_signals=matched,
-                opc_angle=meta.get("opc_angle") or angle,
+                intent=intent,
+                opc_angle=angle,
                 merged_count=int(row.get("merged_count", 1)),
                 related_sources=list(row.get("related_sources", [])),
                 referenced_x_urls=list(row.get("referenced_x_urls", [])),

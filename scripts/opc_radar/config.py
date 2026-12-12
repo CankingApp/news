@@ -1,4 +1,4 @@
-"""Static defaults, heuristics rules, dataclass model, and watchlist loader (v0.6)."""
+"""Static defaults, heuristics rules, dataclass model, and watchlist loader (v1.0)."""
 
 from __future__ import annotations
 
@@ -8,10 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-USER_AGENT = (
-    "Mozilla/5.0 (compatible; Google-Agent; "
-    "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
-)
+USER_AGENT = "OPC-News/1.0 (+https://github.com/CankingApp/news)"
 TIMEOUT = 10
 
 TRACKING_PARAMS = {
@@ -52,6 +49,7 @@ class SignalItem:
     commercial_score: int
     matched_signals: List[str]
     opc_angle: str
+    intent: str = "context"
     merged_count: int = 1
     related_sources: List[str] = field(default_factory=list)
     referenced_x_urls: List[str] = field(default_factory=list)
@@ -59,8 +57,8 @@ class SignalItem:
 
 PAIN_AND_BIZ_RULES: List[Tuple[str, int, str]] = [
     # Direct willingness-to-pay / pain queries
-    (r"\b(how do i|how do you|looking for|need a tool|anyone know|anyone using|frustrated|hate paying|willing to pay|wish there|recommend a|stop using|sick of|what software|what tool)\b", 30, "直白付费痛点（高转化）"),
-    (r"\b(chargeback\w*|payments? problem|dispute\w*|most annoying|proof of delivery|fraud|scam)\b", 30, "支付/拒付直接损失痛点"),
+    (r"\b(how do i|how do you|looking for|need a tool|anyone know|anyone using|frustrated|hate paying|willing to pay|wish there|recommend a|stop using|sick of|what software|what tool)\b", 30, "求助或讨论 · 意向待核"),
+    (r"\b(chargeback\w*|payments? problem|dispute\w*|most annoying|proof of delivery|fraud|scam)\b", 30, "支付与争议线索"),
     (r"(なりすまし|詐欺|倒産|廃業|非決定論|코드 리뷰|省钱|没有.*客户端|跨生态解决方案)", 22, "高价值实操痛点 / 降本防损"),
     (r"(求推荐|有没有.*工具|有什么好用的|怎么解决|太难用|受不了|痛点|付费|愿不愿意|求助|避坑)", 28, "中文社区直白需求 / 求工具"),
     # Security & outages
@@ -158,6 +156,8 @@ SOURCE_CONFIG: List[Dict[str, Any]] = [
 
 def load_sources(out_dir: Path, watchlist_path: Optional[Path] = None) -> List[Dict[str, Any]]:
     """Loads regional/community base feeds and merges enabled GitHub/expert rows from opc_watchlist.json."""
+    if watchlist_path is not None and not watchlist_path.is_file():
+        raise FileNotFoundError(watchlist_path)
     candidates = [
         watchlist_path,
         out_dir / "opc_watchlist.json",
@@ -168,14 +168,14 @@ def load_sources(out_dir: Path, watchlist_path: Optional[Path] = None) -> List[D
     wl_path = next((p for p in candidates if p is not None and p.exists()), None)
     if wl_path is None:
         return list(SOURCE_CONFIG)
-    try:
-        wl = json.loads(wl_path.read_text(encoding="utf-8"))
-    except Exception:
-        return list(SOURCE_CONFIG)
+    wl = json.loads(wl_path.read_text(encoding="utf-8"))
     base = [
         c for c in SOURCE_CONFIG
         if c.get("kind") != "github_issues" and c.get("industry") != "专家博客与 X 二手精选"
     ]
+    for feed in wl.get("trade_feeds", []):
+        if feed.get("enabled", True):
+            base.append({"kind": "rss", **feed})
     for ef in wl.get("expert_feeds", []):
         if ef.get("enabled", True) and ef.get("url"):
             base.append(
